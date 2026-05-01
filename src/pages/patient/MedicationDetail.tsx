@@ -1,22 +1,38 @@
 import { Link, useParams } from "react-router-dom";
 import { ChevronRight, Pencil, CheckCircle2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { useData } from "@/store/data";
+import { useMedication, useDoseLogs, useDeleteMedication } from "@/hooks/queries";
 import { format } from "date-fns";
 import { BarChart, Bar, ResponsiveContainer, XAxis, Cell } from "recharts";
+import { calcAdherence } from "@/utils/adherence";
+import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 
 export default function MedicationDetail() {
   const { id } = useParams();
-  const { medications, doseLogs } = useData();
-  const med = medications.find((m) => m.id === id);
+  const navigate = useNavigate();
+  const { data: med, isLoading } = useMedication(id);
+  const { data: logs = [] } = useDoseLogs({ medicationId: id });
+  const remove = useDeleteMedication();
+
+  if (isLoading) return <AppLayout title="Loading"><p>Loading…</p></AppLayout>;
   if (!med) return <AppLayout title="Not Found"><p>Medication not found.</p></AppLayout>;
 
-  const logs = doseLogs.filter((l) => l.medicationId === med.id).slice(-15);
-  const chartData = Array.from({ length: 15 }).map((_, i) => {
-    const log = logs[i];
-    const v = log?.status === "missed" ? 30 : log?.status === "skipped" ? 60 : 90 + Math.random() * 10;
-    return { day: i, value: v, status: log?.status ?? "taken" };
+  const recent = [...logs].sort((a, b) => +new Date(b.scheduledTime) - +new Date(a.scheduledTime)).slice(0, 15);
+  const chartData = recent.slice(0, 15).reverse().map((l, i) => {
+    const v = l.status === "missed" ? 25 : l.status === "skipped" ? 50 : l.status === "delayed" ? 75 : 95;
+    return { day: i, value: v, status: l.status };
   });
+  const pct = calcAdherence(logs);
+
+  const handleDelete = async () => {
+    if (!confirm("Delete this medication?")) return;
+    try {
+      await remove.mutateAsync(med.id);
+      toast.success("Deleted");
+      navigate("/patient/medications");
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  };
 
   return (
     <AppLayout title="MedAI" search="Search medications…">
@@ -29,11 +45,8 @@ export default function MedicationDetail() {
       <div className="mb-6 flex items-end justify-between">
         <h1 className="text-4xl font-bold text-slate-900">{med.name} {med.dosage}</h1>
         <div className="flex gap-2">
-          <button className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            <Pencil className="h-4 w-4" /> Edit
-          </button>
-          <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-glow">
-            <CheckCircle2 className="h-4 w-4" /> Log Dose
+          <button onClick={handleDelete} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <Pencil className="h-4 w-4" /> Delete
           </button>
         </div>
       </div>
@@ -50,20 +63,21 @@ export default function MedicationDetail() {
                     <p className="text-lg font-bold">{med.dosage}</p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Frequency</p>
-                    <p className="text-lg font-bold">{med.frequency}</p>
+                    <p className="text-slate-500">Times</p>
+                    <p className="text-lg font-bold">{med.frequency.times.join(", ") || "—"}</p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Schedule</p>
-                    <p className="text-lg font-bold">{med.times[0]}</p>
+                    <p className="text-slate-500">Days</p>
+                    <p className="text-lg font-bold capitalize">{med.frequency.days.join(", ")}</p>
                   </div>
                 </div>
                 <p className="mt-4 text-sm font-semibold text-slate-900">Instructions</p>
-                <p className="mt-1 text-sm text-slate-600">{med.instructions}</p>
+                <p className="mt-1 text-sm text-slate-600">{med.instructions || "—"}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold uppercase text-success">{med.type}</span>
-                  {med.tag && <span className="rounded-full bg-info/10 px-3 py-1 text-xs font-semibold uppercase text-info">{med.tag}</span>}
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase text-slate-600">Refill in {med.daysLeft} Days</span>
+                  <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold uppercase text-success">{med.isActive ? "Active" : "Inactive"}</span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase text-slate-600">
+                    Started {format(new Date(med.startDate), "MMM d, yyyy")}
+                  </span>
                 </div>
               </div>
             </div>
@@ -73,11 +87,11 @@ export default function MedicationDetail() {
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-2xl font-bold">Adherence Analytics</h3>
-                <p className="text-sm text-slate-500">Past 30 days performance</p>
+                <p className="text-sm text-slate-500">Recent dose history</p>
               </div>
               <div className="text-right">
-                <p className="text-4xl font-bold text-primary">94%</p>
-                <p className="text-sm font-semibold text-primary">Excellent</p>
+                <p className="text-4xl font-bold text-primary">{pct}%</p>
+                <p className="text-sm font-semibold text-primary">{pct >= 90 ? "Excellent" : pct >= 75 ? "Good" : "Needs work"}</p>
               </div>
             </div>
             <div className="mt-6 h-48">
@@ -86,14 +100,11 @@ export default function MedicationDetail() {
                   <XAxis dataKey="day" hide />
                   <Bar dataKey="value" radius={[6, 6, 0, 0]}>
                     {chartData.map((d, i) => (
-                      <Cell key={i} fill={d.status === "missed" ? "hsl(var(--destructive) / 0.5)" : i % 3 === 0 ? "hsl(var(--primary) / 0.5)" : "hsl(var(--primary))"} />
+                      <Cell key={i} fill={d.status === "missed" ? "hsl(var(--destructive) / 0.7)" : d.status === "skipped" ? "hsl(var(--warning) / 0.7)" : "hsl(var(--primary))"} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-            <div className="mt-2 flex justify-between text-xs font-semibold uppercase text-slate-400">
-              <span>Mar 15</span><span>Mar 22</span><span>Today</span>
             </div>
           </div>
         </div>
@@ -102,33 +113,23 @@ export default function MedicationDetail() {
           <div className="card-base p-6">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold">Recent Logs</h3>
-              <button className="text-sm font-semibold text-primary">View All</button>
             </div>
             <div className="mt-4 space-y-4">
-              {logs.slice(-4).reverse().map((l) => (
+              {recent.slice(0, 6).map((l) => (
                 <div key={l.id} className="flex items-start gap-3">
                   <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${l.status === "missed" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>
                     {l.status === "missed" ? "✕" : <CheckCircle2 className="h-4 w-4" />}
                   </div>
                   <div className="flex-1 text-sm">
                     <p className={`font-semibold ${l.status === "missed" ? "text-destructive" : "text-slate-900"}`}>
-                      {l.status === "missed" ? "Missed Dose" : "Taken as scheduled"}
+                      {l.status === "missed" ? "Missed Dose" : l.status === "skipped" ? "Skipped" : l.status === "delayed" ? `Late by ${l.delayMinutes ?? 0}m` : "Taken on time"}
                     </p>
-                    <p className="text-xs text-slate-500">{format(new Date(l.scheduledFor), "EEEE, MMM d • hh:mm a")}</p>
+                    <p className="text-xs text-slate-500">{format(new Date(l.scheduledTime), "EEEE, MMM d • hh:mm a")}</p>
                   </div>
                 </div>
               ))}
+              {recent.length === 0 && <p className="text-xs text-slate-500">No logs yet.</p>}
             </div>
-          </div>
-
-          <div className="card-base p-5">
-            <p className="text-sm font-bold text-warning">ⓘ Next Refill Reminder</p>
-            <p className="mt-2 text-sm text-slate-600">
-              Your current prescription ends in {med.daysLeft} days. Would you like to request a refill now?
-            </p>
-            <button className="mt-4 w-full rounded-lg border-2 border-primary py-2 text-sm font-semibold text-primary hover:bg-accent">
-              Request Refill
-            </button>
           </div>
         </div>
       </div>
