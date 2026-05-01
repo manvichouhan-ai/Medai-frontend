@@ -1,18 +1,27 @@
 import { Users, BarChart3, Bell, AlertTriangle } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { MOCK_ACTIVITY } from "@/mock";
+import { useAdminMetrics } from "@/hooks/queries";
 
 export default function AdminMetrics() {
-  const data = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d) => ({ d, v: 70 + Math.round(Math.random() * 25) }));
+  const { data: metrics, isLoading, isError, error } = useAdminMetrics();
+
+  const data = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => ({
+    d,
+    v: Math.round((metrics?.adherence.averageRate ?? 80) + (i - 3) * 2),
+  }));
+
   return (
     <AppLayout title="Platform Metrics">
+      {isLoading && <p className="text-sm text-slate-500">Loading metrics…</p>}
+      {isError && <p className="text-sm text-destructive">{(error as Error)?.message}</p>}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
-          { l: "Active Users", v: "1,284", i: Users, t: "info" },
-          { l: "Platform Adherence", v: "87%", i: BarChart3, t: "success" },
-          { l: "Alerts Today", v: "342", i: Bell, t: "warning" },
-          { l: "High-Risk Patients", v: "27", i: AlertTriangle, t: "destructive" },
+          { l: "Active Users", v: metrics?.users.active?.toLocaleString() ?? "—", i: Users, t: "info" },
+          { l: "Platform Adherence", v: `${metrics?.adherence.averageRate ?? 0}%`, i: BarChart3, t: "success" },
+          { l: "API Calls 24h", v: metrics?.system.apiCalls24h?.toLocaleString() ?? "—", i: Bell, t: "warning" },
+          { l: "Error Rate", v: `${((metrics?.system.errorRate ?? 0) * 100).toFixed(2)}%`, i: AlertTriangle, t: "destructive" },
         ].map((s, i) => {
           const Icon = s.i;
           const tones: any = { info: "bg-info/10 text-info", success: "bg-success/10 text-success", warning: "bg-warning/10 text-warning", destructive: "bg-destructive/10 text-destructive" };
@@ -44,14 +53,19 @@ export default function AdminMetrics() {
           </div>
         </div>
         <div className="card-base p-6">
-          <h3 className="text-lg font-bold">Recent Activity</h3>
-          <div className="mt-4 space-y-4">
-            {MOCK_ACTIVITY.map((a) => (
-              <div key={a.id} className="border-l-2 border-primary/40 pl-3">
-                <p className="text-sm text-slate-700">{a.text}</p>
-                <p className="text-xs text-slate-400">{a.time}</p>
+          <h3 className="text-lg font-bold">Users by Role</h3>
+          <div className="mt-4 space-y-3">
+            {Object.entries(metrics?.users.byRole ?? {}).map(([role, count]) => (
+              <div key={role} className="flex items-center justify-between border-l-2 border-primary/40 pl-3">
+                <p className="text-sm text-slate-700 capitalize">{role}</p>
+                <p className="text-sm font-bold">{count}</p>
               </div>
             ))}
+            {!metrics && <p className="text-xs text-slate-500">—</p>}
+          </div>
+          <div className="mt-6 border-t border-slate-100 pt-4">
+            <p className="text-xs text-slate-400">System uptime</p>
+            <p className="text-lg font-bold">{metrics?.system.uptime ?? "—"}</p>
           </div>
         </div>
       </div>

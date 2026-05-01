@@ -47,7 +47,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       const u = await login(data.email, data.password);
-      toast.success(`Welcome back, ${u.name.split(" ")[0]}`);
+      toast.success(`Welcome back, ${(u.fullName || u.email).split(" ")[0]}`);
       navigate("/", { replace: true });
     } catch (e: any) {
       toast.error(e.message ?? "Login failed");
@@ -189,15 +189,6 @@ export default function Login() {
             </span>
           </div>
 
-          <details className="mt-6 rounded-lg border border-slate-100 bg-white p-3 text-xs text-slate-500">
-            <summary className="cursor-pointer font-medium text-slate-700">Demo accounts</summary>
-            <div className="mt-2 space-y-1 font-mono">
-              <p>patient@medai.com / patient123</p>
-              <p>caregiver@medai.com / care123</p>
-              <p>doctor@medai.com / doc123</p>
-              <p>admin@medai.com / admin123</p>
-            </div>
-          </details>
         </div>
       </div>
     </div>

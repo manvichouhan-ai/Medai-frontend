@@ -33,12 +33,8 @@ export function Navbar({ title, search, onMenuClick }: NavbarProps) {
         <NotificationBell />
         <div className="flex items-center gap-2.5">
           <div className="hidden text-right md:block">
-            <p className="text-sm font-semibold text-slate-900 leading-tight">{user?.name}</p>
-            <p className="text-xs text-slate-500 leading-tight capitalize">
-              {user?.role === "patient" && user.memberSince
-                ? `Member since ${user.memberSince}`
-                : user?.role}
-            </p>
+            <p className="text-sm font-semibold text-slate-900 leading-tight">{user?.fullName}</p>
+            <p className="text-xs text-slate-500 leading-tight capitalize">{user?.role}</p>
           </div>
           <div className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-500">
             <UserIcon className="h-5 w-5" />

@@ -4,9 +4,7 @@ import { z } from "zod";
 import { useState } from "react";
 import { AlarmClock, Plus, ChevronDown } from "lucide-react";
 import { Modal } from "@/components/common/Modal";
-import { useData } from "@/store/data";
-import { useAuth } from "@/store/auth";
-import { Medication } from "@/types";
+import { useCreateMedication } from "@/hooks/queries";
 import { toast } from "sonner";
 
 const schema = z.object({
@@ -18,12 +16,12 @@ const schema = z.object({
 type Data = z.infer<typeof schema>;
 
 const DAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
+const DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 export function AddMedicationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const user = useAuth((s) => s.user);
-  const addMedication = useData((s) => s.addMedication);
+  const create = useCreateMedication();
   const [frequency, setFrequency] = useState<"Daily" | "Specific Days" | "As Needed">("Daily");
-  const [days, setDays] = useState<number[]>([0, 2, 4]);
+  const [days, setDays] = useState<number[]>([1, 3, 5]);
   const [time, setTime] = useState("08:00");
   const {
     register,
@@ -32,27 +30,27 @@ export function AddMedicationModal({ open, onClose }: { open: boolean; onClose: 
     formState: { errors },
   } = useForm<Data>({ resolver: zodResolver(schema), defaultValues: { form: "Tablet" } });
 
-  const submit = (d: Data) => {
-    if (!user) return;
-    const med: Medication = {
-      id: `med-${Date.now()}`,
-      patientId: user.id,
-      name: d.name,
-      dosage: d.dosage,
-      form: d.form,
-      frequency,
-      daysOfWeek: frequency === "Specific Days" ? days : undefined,
-      times: [time],
-      startDate: new Date().toISOString(),
-      instructions: d.instructions,
-      type: "Prescription",
-      daysLeft: 30,
-      active: true,
-    };
-    addMedication(med);
-    toast.success(`${d.name} added`);
-    reset();
-    onClose();
+  const submit = async (d: Data) => {
+    const freqDays =
+      frequency === "Daily"
+        ? ["all"]
+        : frequency === "Specific Days"
+        ? days.map((i) => DAY_NAMES[i])
+        : [];
+    try {
+      await create.mutateAsync({
+        name: d.name,
+        dosage: d.dosage,
+        frequency: { times: [time], days: freqDays },
+        startDate: new Date().toISOString(),
+        instructions: d.instructions,
+      });
+      toast.success(`${d.name} added`);
+      reset();
+      onClose();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to add medication");
+    }
   };
 
   return (
@@ -115,9 +113,7 @@ export function AddMedicationModal({ open, onClose }: { open: boolean; onClose: 
                       setDays((cur) => (cur.includes(idx) ? cur.filter((x) => x !== idx) : [...cur, idx]))
                     }
                     className={`h-10 w-10 rounded-full text-sm font-semibold transition ${
-                      active
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-slate-100 text-slate-400"
+                      active ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-400"
                     } ${interactive ? "" : "cursor-default"}`}
                   >
                     {d}
@@ -142,10 +138,7 @@ export function AddMedicationModal({ open, onClose }: { open: boolean; onClose: 
                 />
               </div>
             </div>
-            <button
-              type="button"
-              className="grid h-10 w-10 place-items-center rounded-lg bg-white shadow-sm text-slate-600 hover:text-primary"
-            >
+            <button type="button" className="grid h-10 w-10 place-items-center rounded-lg bg-white shadow-sm text-slate-600 hover:text-primary">
               <Plus className="h-5 w-5" />
             </button>
           </div>
@@ -161,18 +154,15 @@ export function AddMedicationModal({ open, onClose }: { open: boolean; onClose: 
         </Field>
 
         <div className="flex gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-lg border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
+          <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Cancel
           </button>
           <button
             type="submit"
-            className="flex-1 rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-glow"
+            disabled={create.isPending}
+            className="flex-1 rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-glow disabled:opacity-60"
           >
-            Save Medication
+            {create.isPending ? "Saving…" : "Save Medication"}
           </button>
         </div>
       </form>

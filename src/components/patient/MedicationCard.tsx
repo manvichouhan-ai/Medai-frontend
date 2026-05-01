@@ -1,5 +1,5 @@
 import { Clock, Pill } from "lucide-react";
-import { Medication } from "@/types";
+import type { Medication } from "@/types";
 import { Link } from "react-router-dom";
 
 const TYPE_BADGE: Record<string, string> = {
@@ -9,6 +9,9 @@ const TYPE_BADGE: Record<string, string> = {
 };
 
 export function MedicationCard({ med }: { med: Medication }) {
+  const times = med.frequency?.times ?? [];
+  const type = med.type ?? "Prescription";
+  const daysLeft = med.daysLeft ?? 30;
   return (
     <Link to={`/patient/medications/${med.id}`} className="card-base block p-5 transition hover:shadow-md">
       <div className="flex items-start gap-4">
@@ -20,21 +23,21 @@ export function MedicationCard({ med }: { med: Medication }) {
             <div className="min-w-0">
               <h4 className="text-lg font-bold text-slate-900 truncate">{med.name}</h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                {med.dosage} • {med.frequency === "Daily" && med.times.length === 1 ? "Once daily" : `${med.times.length}x daily`}
+                {med.dosage} • {times.length <= 1 ? "Once daily" : `${times.length}x daily`}
               </p>
             </div>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${TYPE_BADGE[med.type]}`}>
-              {med.type}
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${TYPE_BADGE[type]}`}>
+              {type}
             </span>
           </div>
         </div>
       </div>
       <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
         <span className="flex items-center gap-1.5">
-          <Pill className="h-3.5 w-3.5" /> {med.daysLeft} days left
+          <Pill className="h-3.5 w-3.5" /> {daysLeft} days left
         </span>
         <span className="flex items-center gap-1.5">
-          <Clock className="h-3.5 w-3.5" /> {med.times[0]}
+          <Clock className="h-3.5 w-3.5" /> {times[0] ?? "—"}
         </span>
       </div>
     </Link>
