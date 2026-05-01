@@ -1,23 +1,22 @@
 import { useState, useRef, useEffect } from "react";
-import { Bell, AlertTriangle, Pill, FlaskConical, Sparkles } from "lucide-react";
-import { useData } from "@/store/data";
+import { Bell, AlertTriangle, Pill, Sparkles } from "lucide-react";
+import { useAlerts, useAcknowledgeAlert } from "@/hooks/queries";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
+import type { AlertType } from "@/types";
 
-const ICONS = {
-  "missed-dose": AlertTriangle,
-  refill: Pill,
-  lab: FlaskConical,
-  system: Bell,
-  adherence: Sparkles,
-} as const;
+const ICONS: Record<AlertType, any> = {
+  missed_dose: AlertTriangle,
+  medication_refill: Pill,
+  low_adherence: Sparkles,
+};
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const alerts = useData((s) => s.alerts);
-  const markAllAlertsRead = useData((s) => s.markAllAlertsRead);
-  const unread = alerts.filter((a) => !a.read).length;
+  const { data: alerts = [] } = useAlerts();
+  const ack = useAcknowledgeAlert();
+  const unread = alerts.filter((a) => a.status === "active").length;
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -26,6 +25,12 @@ export function NotificationBell() {
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
+
+  const markAll = async () => {
+    await Promise.all(
+      alerts.filter((a) => a.status === "active").map((a) => ack.mutateAsync(a.id))
+    );
+  };
 
   return (
     <div ref={ref} className="relative">
@@ -43,46 +48,36 @@ export function NotificationBell() {
         <div className="absolute right-0 mt-2 w-96 rounded-xl border border-slate-100 bg-white shadow-xl z-50 overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
-            <button
-              onClick={markAllAlertsRead}
-              className="text-xs font-medium text-primary hover:underline"
-            >
+            <button onClick={markAll} className="text-xs font-medium text-primary hover:underline">
               Mark all read
             </button>
           </div>
           <div className="max-h-96 overflow-y-auto">
             {alerts.slice(0, 5).map((a) => {
-              const Icon = ICONS[a.category];
+              const Icon = ICONS[a.type] ?? Bell;
+              const isActive = a.status === "active";
               return (
                 <div
                   key={a.id}
-                  className={`flex gap-3 px-4 py-3 border-b border-slate-50 last:border-b-0 ${
-                    !a.read ? "bg-accent/40" : ""
-                  }`}
+                  className={`flex gap-3 px-4 py-3 border-b border-slate-50 last:border-b-0 ${isActive ? "bg-accent/40" : ""}`}
                 >
                   <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-900 truncate">{a.title}</p>
+                    <p className="text-sm font-medium text-slate-900 truncate">{a.title ?? a.type.replace("_", " ")}</p>
                     <p className="text-xs text-slate-500 line-clamp-2">{a.message}</p>
                     <p className="mt-1 text-[11px] text-slate-400">
                       {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}
                     </p>
                   </div>
-                  {!a.read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />}
+                  {isActive && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />}
                 </div>
               );
             })}
-            {alerts.length === 0 && (
-              <p className="p-6 text-center text-sm text-slate-500">No notifications.</p>
-            )}
+            {alerts.length === 0 && <p className="p-6 text-center text-sm text-slate-500">No notifications.</p>}
           </div>
-          <Link
-            to="/patient/settings"
-            onClick={() => setOpen(false)}
-            className="block border-t border-slate-100 px-4 py-2.5 text-center text-xs font-medium text-primary hover:bg-slate-50"
-          >
+          <Link to="/patient/settings" onClick={() => setOpen(false)} className="block border-t border-slate-100 px-4 py-2.5 text-center text-xs font-medium text-primary hover:bg-slate-50">
             View all alerts
           </Link>
         </div>
