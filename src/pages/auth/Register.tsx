@@ -7,6 +7,7 @@ import { User, Mail, Phone, Clock, Lock, RotateCcw, Heart, Stethoscope, ArrowRig
 import { toast } from "sonner";
 import { Logo } from "@/components/layout/Logo";
 import { Role } from "@/types";
+import { useAuth } from "@/store/auth";
 
 const schema = z
   .object({
@@ -27,7 +28,8 @@ const schema = z
 
 type FormData = z.infer<typeof schema>;
 
-const ROLE_INFO: Record<Role, { icon: any; label: string; desc: string }> = {
+type RegRole = Exclude<Role, "admin">;
+const ROLE_INFO: Record<RegRole, { icon: any; label: string; desc: string }> = {
   patient: {
     icon: User,
     label: "Patient",
@@ -43,12 +45,12 @@ const ROLE_INFO: Record<Role, { icon: any; label: string; desc: string }> = {
     label: "Doctor",
     desc: "Review patient adherence, receive critical alerts, and download clinical reports.",
   },
-  admin: { icon: User, label: "Admin", desc: "" },
 };
 
 export default function Register() {
   const navigate = useNavigate();
-  const [role, setRole] = useState<Role>("patient");
+  const registerUser = useAuth((s) => s.register);
+  const [role, setRole] = useState<RegRole>("patient");
   const {
     register,
     handleSubmit,
@@ -64,9 +66,20 @@ export default function Register() {
   const strength = pwdStrength(pwd);
 
   const onSubmit = async (data: FormData) => {
-    await new Promise((r) => setTimeout(r, 600));
-    toast.success("Account created — please sign in.");
-    navigate("/login");
+    try {
+      await registerUser({
+        email: data.email,
+        password: data.password,
+        fullName: data.fullName,
+        role: data.role,
+        phone: data.phone,
+        timezone: data.timezone,
+      });
+      toast.success("Account created");
+      navigate("/", { replace: true });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Registration failed");
+    }
   };
 
   return (
@@ -137,7 +150,7 @@ export default function Register() {
               <div>
                 <p className="text-sm font-medium text-slate-700">I am joining as a:</p>
                 <div className="mt-3 grid grid-cols-3 gap-3">
-                  {(["patient", "caregiver", "doctor"] as Role[]).map((r) => {
+                  {(["patient", "caregiver", "doctor"] as RegRole[]).map((r) => {
                     const Icon = ROLE_INFO[r].icon;
                     const active = role === r;
                     return (
