@@ -38,8 +38,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   if (!user) return null;
   const items = NAV_BY_ROLE[user.role];
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate("/login");
   };
 
