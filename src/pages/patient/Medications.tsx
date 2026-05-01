@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Pill, Plus } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { useData } from "@/store/data";
+import { useMedications } from "@/hooks/queries";
 import { MedicationCard } from "@/components/patient/MedicationCard";
 import { AddMedicationModal } from "@/components/patient/AddMedicationModal";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export default function Medications() {
-  const meds = useData((s) => s.medications);
+  const { data: meds = [], isLoading, isError, error } = useMedications();
   const [open, setOpen] = useState(false);
   const [params, setParams] = useSearchParams();
 
@@ -35,16 +35,17 @@ export default function Medications() {
         </button>
       </div>
 
-      {meds.length === 0 ? (
+      {isLoading ? (
+        <p className="text-sm text-slate-500">Loading medications…</p>
+      ) : isError ? (
+        <p className="text-sm text-destructive">{(error as Error)?.message}</p>
+      ) : meds.length === 0 ? (
         <EmptyState
           icon={<Pill className="h-6 w-6" />}
           title="No medications added yet"
           description="Track schedules, get reminders, and visualize your adherence over time."
           action={
-            <button
-              onClick={() => setOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
-            >
+            <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">
               <Plus className="h-4 w-4" /> Add Medication
             </button>
           }
