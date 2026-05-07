@@ -1,0 +1,135 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Users, AlertTriangle, Activity, TrendingUp, Search, Send, BellRing, Eye, Stethoscope } from "lucide-react";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { PageHeader, KpiCard, SectionCard } from "@/features/shared/ui";
+import { AdherenceChart } from "@/features/adherence/components/AdherenceChart";
+import { RiskPredictionCard } from "@/features/ai/components/RiskPredictionCard";
+import { mockPatients, mockAlerts, mockPredictions, mockInterventions, mockMonthlyAdherence } from "@/features/shared/mock/patients";
+import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
+
+export default function DoctorDashboard() {
+  const [q, setQ] = useState("");
+  const total = mockPatients.length;
+  const highRisk = mockPatients.filter((p) => p.riskLevel === "high").length;
+  const activeAlerts = mockAlerts.filter((a) => a.status === "active").length;
+  const avgAdherence = Math.round(mockPatients.reduce((s, p) => s + p.adherenceRate, 0) / total);
+
+  const filtered = useMemo(
+    () => mockPatients.filter((p) => p.fullName.toLowerCase().includes(q.toLowerCase())),
+    [q]
+  );
+
+  const topPredictions = [...mockPredictions]
+    .sort((a, b) => b.riskScore - a.riskScore)
+    .slice(0, 2);
+
+  return (
+    <AppLayout title="Doctor Dashboard">
+      <PageHeader title="Adherence Monitoring" subtitle="AI-powered overview of your patient panel" />
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <KpiCard label="Monitored Patients" value={total} sub="Active panel" icon={Users} tone="info" />
+        <KpiCard label="High-Risk" value={highRisk} sub="Need intervention" icon={AlertTriangle} tone="destructive" />
+        <KpiCard label="Active Alerts" value={activeAlerts} sub="Requires action" icon={Activity} tone="warning" />
+        <KpiCard label="Avg Adherence" value={`${avgAdherence}%`} sub="Across panel" icon={TrendingUp} tone="success" />
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <SectionCard title="30-Day Adherence Trend" action={<span className="text-xs text-slate-500">Panel-wide</span>}>
+            <AdherenceChart data={mockMonthlyAdherence} xKey="date" />
+          </SectionCard>
+        </div>
+        <div className="space-y-4">
+          {topPredictions.map((p) => {
+            const patient = mockPatients.find((x) => x.id === p.patientId)!;
+            return <RiskPredictionCard key={p.patientId} prediction={p} patientName={patient.fullName} />;
+          })}
+        </div>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <SectionCard title="Quick Patient Search" className="lg:col-span-1">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search by name…"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+          <ul className="mt-3 max-h-72 space-y-1 overflow-auto">
+            {filtered.slice(0, 6).map((p) => (
+              <li key={p.id}>
+                <Link
+                  to={`/doctor/patients/${p.id}`}
+                  className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm hover:bg-slate-50"
+                >
+                  <span className="truncate font-medium text-slate-900">{p.fullName}</span>
+                  <span className={`text-xs font-bold ${
+                    p.riskLevel === "high" ? "text-destructive" : p.riskLevel === "medium" ? "text-warning" : "text-success"
+                  }`}>{p.adherenceRate}%</span>
+                </Link>
+              </li>
+            ))}
+            {filtered.length === 0 && <li className="px-2 py-3 text-sm text-slate-500">No matches</li>}
+          </ul>
+        </SectionCard>
+
+        <SectionCard title="Alert Feed" className="lg:col-span-1">
+          <ul className="space-y-3">
+            {mockAlerts.filter((a) => a.status === "active").slice(0, 4).map((a) => (
+              <li key={a.id} className="flex gap-3">
+                <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+                  a.severity === "critical" || a.severity === "high"
+                    ? "bg-destructive"
+                    : a.severity === "medium"
+                    ? "bg-warning"
+                    : "bg-info"
+                }`} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">{a.title}</p>
+                  <p className="truncate text-xs text-slate-500">{a.patientName} · {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</p>
+                </div>
+                <Link to="/doctor/alerts" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><Eye className="h-4 w-4" /></Link>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+
+        <SectionCard title="Recent Interventions" className="lg:col-span-1">
+          <ul className="space-y-3">
+            {mockInterventions.slice(0, 5).map((i) => (
+              <li key={i.id} className="flex gap-3">
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                  <Stethoscope className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-900">{i.detail}</p>
+                  <p className="truncate text-xs text-slate-500">
+                    {i.patientName} · {formatDistanceToNow(new Date(i.at), { addSuffix: true })} · by {i.by}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <button onClick={() => toast.success("Intervention sent to top high-risk patient")} className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-glow">
+          <Send className="h-4 w-4" /> Send Intervention
+        </button>
+        <button onClick={() => toast.success("Caregiver team notified")} className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          <BellRing className="h-4 w-4" /> Notify Caregiver
+        </button>
+        <Link to="/doctor/alerts" className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          <Activity className="h-4 w-4" /> Review All Alerts
+        </Link>
+      </div>
+    </AppLayout>
+  );
+}

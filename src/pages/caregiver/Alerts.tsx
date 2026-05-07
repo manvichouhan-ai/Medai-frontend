@@ -6,7 +6,7 @@ import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import type { AlertType } from "@/types";
 
-const ICONS: Record<AlertType, any> = { missed_dose: AlertTriangle, medication_refill: Pill, low_adherence: TrendingUp };
+const ICONS: Partial<Record<AlertType, any>> = { missed_dose: AlertTriangle, medication_refill: Pill, low_adherence: TrendingUp, high_risk: AlertTriangle, delay: AlertTriangle, anomaly: AlertTriangle };
 const SEV: any = {
   critical: { label: "CRITICAL", text: "text-destructive", border: "border-l-destructive", bg: "bg-destructive/10" },
   high: { label: "HIGH", text: "text-destructive", border: "border-l-destructive", bg: "bg-destructive/10" },

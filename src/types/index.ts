@@ -67,7 +67,16 @@ export interface TodayMedicationDose {
   scheduledDoses: { time: string; taken: boolean; logId: string | null }[];
 }
 
-export type AlertType = "missed_dose" | "high_risk" | "delay" | "anomaly";
+export type AlertType =
+  | "missed_dose"
+  | "high_risk"
+  | "delay"
+  | "anomaly"
+  | "medication_refill"
+  | "low_adherence";
+
+export type AlertStatus = "active" | "acknowledged" | "resolved";
+export type AlertSeverity = "critical" | "high" | "medium" | "low";
 
 export interface Alert {
   id?: string;
@@ -82,6 +91,8 @@ export interface Alert {
   createdAt: string;
   // UI helpers
   title?: string;
+  status?: AlertStatus;
+  severity?: AlertSeverity;
 }
 
 export interface CaregiverNote {
