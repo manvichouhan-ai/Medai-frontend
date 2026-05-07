@@ -33,7 +33,7 @@ export default function Today() {
   const { data: doses = [], refetch } = useQuery<TodayDose[]>({
     queryKey: ["medications", "today"],
     queryFn: async () => {
-      const res = await api.get<{ success: boolean; data: { doses: TodayDose[] } }>("/medications/today");
+      const res = await api.get<any>("/medications/today");
       return res.data?.doses ?? res.data?.data?.doses ?? [];
     },
   });
