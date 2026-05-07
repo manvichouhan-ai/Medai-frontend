@@ -13,10 +13,16 @@ import MedicationDetail from "./pages/patient/MedicationDetail";
 import Today from "./pages/patient/Today";
 import Analytics from "./pages/patient/Analytics";
 import Settings from "./pages/patient/Settings";
-import CaregiverDashboard from "./pages/caregiver/Dashboard";
-import PatientDetail from "./pages/caregiver/PatientDetail";
-import Alerts from "./pages/caregiver/Alerts";
-import DoctorReport from "./pages/doctor/Report";
+import CaregiverDashboard from "./pages/caregiver/CaregiverDashboard";
+import CaregiverPatients from "./pages/caregiver/Patients";
+import CaregiverPatientDetail from "./pages/caregiver/CaregiverPatientDetail";
+import CaregiverAlerts from "./pages/caregiver/CaregiverAlerts";
+import CaregiverNotifications from "./pages/caregiver/CaregiverNotifications";
+import DoctorDashboard from "./pages/doctor/Dashboard";
+import DoctorPatients from "./pages/doctor/Patients";
+import DoctorPatientDetail from "./pages/doctor/PatientDetail";
+import DoctorAlerts from "./pages/doctor/Alerts";
+import DoctorReports from "./pages/doctor/Reports";
 import AdminMetrics from "./pages/admin/Metrics";
 import { RoleGuard } from "./router/RoleGuard";
 
@@ -50,13 +56,18 @@ function AppRoutes() {
       <Route path="/patient/analytics" element={<RoleGuard allow={["patient"]}><Analytics /></RoleGuard>} />
       <Route path="/patient/settings" element={<RoleGuard allow={["patient"]}><Settings /></RoleGuard>} />
 
-      <Route path="/caregiver/dashboard" element={<RoleGuard allow={["caregiver","doctor"]}><CaregiverDashboard /></RoleGuard>} />
-      <Route path="/caregiver/patients/:id" element={<RoleGuard allow={["caregiver","doctor"]}><PatientDetail /></RoleGuard>} />
-      <Route path="/caregiver/alerts" element={<RoleGuard allow={["caregiver","doctor"]}><Alerts /></RoleGuard>} />
+      <Route path="/caregiver/dashboard" element={<RoleGuard allow={["caregiver"]}><CaregiverDashboard /></RoleGuard>} />
+      <Route path="/caregiver/patients" element={<RoleGuard allow={["caregiver"]}><CaregiverPatients /></RoleGuard>} />
+      <Route path="/caregiver/patients/:id" element={<RoleGuard allow={["caregiver"]}><CaregiverPatientDetail /></RoleGuard>} />
+      <Route path="/caregiver/alerts" element={<RoleGuard allow={["caregiver"]}><CaregiverAlerts /></RoleGuard>} />
+      <Route path="/caregiver/notifications" element={<RoleGuard allow={["caregiver"]}><CaregiverNotifications /></RoleGuard>} />
 
-      <Route path="/doctor/dashboard" element={<RoleGuard allow={["doctor"]}><CaregiverDashboard /></RoleGuard>} />
-      <Route path="/doctor/report" element={<RoleGuard allow={["doctor"]}><DoctorReport /></RoleGuard>} />
-      <Route path="/doctor/alerts" element={<RoleGuard allow={["doctor"]}><Alerts /></RoleGuard>} />
+      <Route path="/doctor/dashboard" element={<RoleGuard allow={["doctor"]}><DoctorDashboard /></RoleGuard>} />
+      <Route path="/doctor/patients" element={<RoleGuard allow={["doctor"]}><DoctorPatients /></RoleGuard>} />
+      <Route path="/doctor/patients/:id" element={<RoleGuard allow={["doctor"]}><DoctorPatientDetail /></RoleGuard>} />
+      <Route path="/doctor/alerts" element={<RoleGuard allow={["doctor"]}><DoctorAlerts /></RoleGuard>} />
+      <Route path="/doctor/reports" element={<RoleGuard allow={["doctor"]}><DoctorReports /></RoleGuard>} />
+      <Route path="/doctor/report" element={<Navigate to="/doctor/reports" replace />} />
 
       <Route path="/admin/metrics" element={<RoleGuard allow={["admin"]}><AdminMetrics /></RoleGuard>} />
       <Route path="/admin/settings" element={<Navigate to="/admin/metrics" replace />} />

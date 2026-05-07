@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Pill, Calendar, BarChart3, Bell, Plus, LogOut, Users, FileText, Activity, Settings } from "lucide-react";
+import { LayoutDashboard, Pill, Calendar, BarChart3, Bell, Plus, LogOut, Users, FileText, Activity, Settings, Stethoscope, Heart } from "lucide-react";
 import { Logo } from "./Logo";
 import { useAuth } from "@/context/AuthContext";
 import { Role } from "@/types";
@@ -14,12 +14,15 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Compone
   ],
   caregiver: [
     { to: "/caregiver/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/caregiver/patients", label: "Patients", icon: Heart },
     { to: "/caregiver/alerts", label: "Alerts", icon: Bell },
+    { to: "/caregiver/notifications", label: "Notifications", icon: Activity },
   ],
   doctor: [
     { to: "/doctor/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/doctor/report", label: "Reports", icon: FileText },
+    { to: "/doctor/patients", label: "Patients", icon: Stethoscope },
     { to: "/doctor/alerts", label: "Alerts", icon: Bell },
+    { to: "/doctor/reports", label: "Reports", icon: FileText },
   ],
   admin: [
     { to: "/admin/metrics", label: "Metrics", icon: Activity },
@@ -85,7 +88,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             );
           })}
         </nav>
-        {user.role === "patient" || user.role === "caregiver" || user.role === "doctor" ? (
+        {user.role === "patient" ? (
           <div className="p-4">
             <button
               onClick={() => navigate("/patient/medications?add=1")}
