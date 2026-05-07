@@ -7,7 +7,7 @@ import { User, Mail, Phone, Clock, Lock, RotateCcw, Heart, Stethoscope, ArrowRig
 import { toast } from "sonner";
 import { Logo } from "@/components/layout/Logo";
 import { Role } from "@/types";
-import { useAuth } from "@/store/auth";
+import { useAuth } from "@/context/AuthContext";
 
 const schema = z
   .object({
@@ -49,7 +49,7 @@ const ROLE_INFO: Record<RegRole, { icon: any; label: string; desc: string }> = {
 
 export default function Register() {
   const navigate = useNavigate();
-  const registerUser = useAuth((s) => s.register);
+  const { register: registerUser } = useAuth();
   const [role, setRole] = useState<RegRole>("patient");
   const {
     register,

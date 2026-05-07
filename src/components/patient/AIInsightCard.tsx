@@ -1,11 +1,11 @@
 import { Sparkles } from "lucide-react";
-import { useAuth } from "@/store/auth";
+import { useAuth } from "@/context/AuthContext";
 import { useInsights } from "@/hooks/queries";
 
 export function AIInsightCard() {
-  const user = useAuth((s) => s.user);
-  const { data, isLoading } = useInsights(user?.id);
-  const top = data?.insights?.[0];
+  const { user } = useAuth();
+  const { data, isLoading } = useInsights((user as any)?._id ?? user?.id);
+  const insightText = (data as any)?.insight ?? null;
 
   return (
     <div className="card-base relative overflow-hidden bg-gradient-to-br from-primary to-primary-glow p-6 text-primary-foreground">
@@ -19,12 +19,10 @@ export function AIInsightCard() {
           <Sparkles className="h-3 w-3" /> AI Care Insight
         </div>
         <h3 className="mt-4 text-2xl font-bold">
-          {isLoading ? "Analyzing your routine…" : top?.title ?? "Great job on your morning routine!"}
+          {isLoading ? "Analyzing your routine…" : "Your Adherence Insight"}
         </h3>
         <p className="mt-3 text-sm leading-relaxed text-white/90">
-          {top?.description ??
-            top?.recommendation ??
-            "You've hit your last 5 morning doses on time. Keep up the consistency!"}
+          {isLoading ? "Loading…" : insightText ?? "Keep up with your medication schedule for best results."}
         </p>
         <button className="mt-5 rounded-full bg-white px-5 py-2 text-sm font-semibold text-primary transition-transform hover:scale-[1.02]">
           View Trends

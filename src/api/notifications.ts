@@ -1,4 +1,7 @@
-import { api } from "@/lib/api";
+import api from "@/lib/api";
 export const NotificationsApi = {
-  test: () => api.post<{ message: string }>("/notifications/test"),
+  test: async () => {
+    const response = await api.post<{ message: string }>("/notifications/test");
+    return response.data;
+  },
 };

@@ -1,6 +1,6 @@
 import { Menu, Search, User as UserIcon } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
-import { useAuth } from "@/store/auth";
+import { useAuth } from "@/context/AuthContext";
 
 interface NavbarProps {
   title: string;
@@ -9,7 +9,7 @@ interface NavbarProps {
 }
 
 export function Navbar({ title, search, onMenuClick }: NavbarProps) {
-  const user = useAuth((s) => s.user);
+  const { user } = useAuth();
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-100 bg-white px-4 md:px-8">
       <button

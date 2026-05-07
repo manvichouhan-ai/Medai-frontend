@@ -3,20 +3,21 @@ import { Bell, AlertTriangle, Pill, Sparkles } from "lucide-react";
 import { useAlerts, useAcknowledgeAlert } from "@/hooks/queries";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
-import type { AlertType } from "@/types";
 
-const ICONS: Record<AlertType, any> = {
+const ICONS: Record<string, any> = {
   missed_dose: AlertTriangle,
-  medication_refill: Pill,
-  low_adherence: Sparkles,
+  high_risk: Sparkles,
+  delay: Pill,
+  anomaly: Bell,
 };
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { data: alerts = [] } = useAlerts();
+  const { data: rawAlerts } = useAlerts();
+  const alerts = Array.isArray(rawAlerts) ? rawAlerts : [];
   const ack = useAcknowledgeAlert();
-  const unread = alerts.filter((a) => a.status === "active").length;
+  const unread = alerts.filter((a) => !a.isRead).length;
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -28,7 +29,7 @@ export function NotificationBell() {
 
   const markAll = async () => {
     await Promise.all(
-      alerts.filter((a) => a.status === "active").map((a) => ack.mutateAsync(a.id))
+      alerts.filter((a) => !a.isRead).map((a) => ack.mutateAsync((a as any)._id ?? a.id!))
     );
   };
 
@@ -55,17 +56,17 @@ export function NotificationBell() {
           <div className="max-h-96 overflow-y-auto">
             {alerts.slice(0, 5).map((a) => {
               const Icon = ICONS[a.type] ?? Bell;
-              const isActive = a.status === "active";
+              const isActive = !a.isRead;
               return (
                 <div
-                  key={a.id}
+                  key={(a as any)._id ?? a.id}
                   className={`flex gap-3 px-4 py-3 border-b border-slate-50 last:border-b-0 ${isActive ? "bg-accent/40" : ""}`}
                 >
                   <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-900 truncate">{a.title ?? a.type.replace("_", " ")}</p>
+                    <p className="text-sm font-medium text-slate-900 truncate">{a.title ?? a.type?.replace(/_/g, " ") ?? "Alert"}</p>
                     <p className="text-xs text-slate-500 line-clamp-2">{a.message}</p>
                     <p className="mt-1 text-[11px] text-slate-400">
                       {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}

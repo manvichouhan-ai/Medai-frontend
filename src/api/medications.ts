@@ -1,4 +1,5 @@
-import { api } from "@/lib/api";
+import api from "@/lib/api";
+import { normalizeId, normalizeIds } from "@/lib/normalize";
 import type { Medication, TodayMedicationDose } from "@/types";
 
 export interface MedicationCreateInput {
@@ -13,11 +14,32 @@ export interface MedicationCreateInput {
 }
 
 export const MedicationsApi = {
-  list: () => api.get<Medication[]>("/medications"),
-  today: () => api.get<TodayMedicationDose[]>("/medications/today"),
-  byId: (id: string) => api.get<Medication>(`/medications/${id}`),
-  create: (input: MedicationCreateInput) => api.post<Medication>("/medications", input),
-  update: (id: string, patch: Partial<MedicationCreateInput>) =>
-    api.patch<Medication>(`/medications/${id}`, patch),
-  remove: (id: string) => api.delete<void>(`/medications/${id}`),
+  list: async (): Promise<Medication[]> => {
+    const response = await api.get<any>("/medications");
+    const d = response.data;
+    const arr = Array.isArray(d) ? d : Array.isArray(d?.medications) ? d.medications : Array.isArray(d?.data) ? d.data : [];
+    return normalizeIds(arr);
+  },
+  today: async (): Promise<TodayMedicationDose[]> => {
+    const response = await api.get<any>("/medications/today");
+    const d = response.data;
+    const arr = Array.isArray(d) ? d : Array.isArray(d?.doses) ? d.doses : Array.isArray(d?.medications) ? d.medications : Array.isArray(d?.data) ? d.data : [];
+    return normalizeIds(arr);
+  },
+  byId: async (id: string) => {
+    const response = await api.get<Medication>(`/medications/${id}`);
+    return normalizeId(response.data as any) as Medication;
+  },
+  create: async (input: MedicationCreateInput) => {
+    const response = await api.post<Medication>("/medications", input);
+    return normalizeId(response.data as any) as Medication;
+  },
+  update: async (id: string, patch: Partial<MedicationCreateInput>) => {
+    const response = await api.patch<Medication>(`/medications/${id}`, patch);
+    return normalizeId(response.data as any) as Medication;
+  },
+  remove: async (id: string) => {
+    const response = await api.delete<void>(`/medications/${id}`);
+    return response.data;
+  },
 };

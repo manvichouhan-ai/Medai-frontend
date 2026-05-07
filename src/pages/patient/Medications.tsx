@@ -53,7 +53,7 @@ export default function Medications() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {meds.map((m) => (
-            <MedicationCard key={m.id} med={m} />
+            <MedicationCard key={(m as any)._id ?? m.id} med={m} />
           ))}
         </div>
       )}

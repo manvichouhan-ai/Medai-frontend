@@ -1,18 +1,43 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, AlertTriangle, Pill, Lock, Sparkles, Pencil, Plus } from "lucide-react";
 import { format } from "date-fns";
+import { safeFormat } from "@/lib/date";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { useDoseLogs, useMedications, useTakeDose, useSkipDose, useAdherenceSummary } from "@/hooks/queries";
+import api from "@/lib/api";
+import { useTakeDose, useSkipDose, useAdherenceSummary } from "@/hooks/queries";
 import { Modal } from "@/components/common/Modal";
 import { toast } from "sonner";
 
 const REASONS = ["Side Effects", "Forgot", "Illness", "Other"];
 
+interface TodayDose {
+  _id: string;
+  scheduledTime: string;
+  status: "pending" | "taken" | "missed" | "delayed";
+  medicationId: { _id: string; name: string; dosage: string };
+  patientId: string;
+  delayMinutes?: number;
+  takenAt?: string;
+  doses: number;
+}
+
+const STATUS_BADGE: Record<string, string> = {
+  pending: "bg-yellow-100 text-yellow-700",
+  taken: "bg-green-100 text-green-700",
+  missed: "bg-red-100 text-red-700",
+  delayed: "bg-orange-100 text-orange-700",
+};
+
 export default function Today() {
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const end = new Date(); end.setHours(23, 59, 59, 999);
-  const { data: logs = [] } = useDoseLogs({ startDate: start.toISOString(), endDate: end.toISOString() });
-  const { data: meds = [] } = useMedications();
+  const { data: doses = [], refetch } = useQuery<TodayDose[]>({
+    queryKey: ["medications", "today"],
+    queryFn: async () => {
+      const res = await api.get<{ success: boolean; data: { doses: TodayDose[] } }>("/medications/today");
+      return res.data?.doses ?? res.data?.data?.doses ?? [];
+    },
+  });
+
   const { data: summary } = useAdherenceSummary("week");
   const take = useTakeDose();
   const skip = useSkipDose();
@@ -22,12 +47,15 @@ export default function Today() {
   const [reason, setReason] = useState("Side Effects");
   const [note, setNote] = useState("");
 
-  const todayLogs = [...logs].sort((a, b) => +new Date(a.scheduledTime) - +new Date(b.scheduledTime));
+  const todayLogs = [...doses].sort((a, b) => +new Date(a.scheduledTime) - +new Date(b.scheduledTime));
   const remaining = todayLogs.filter((l) => l.status === "pending").length;
 
   const markTaken = async (id: string) => {
-    try { await take.mutateAsync({ id }); toast.success("Dose logged"); }
-    catch (e: any) { toast.error(e?.message ?? "Failed"); }
+    try {
+      await take.mutateAsync({ id });
+      toast.success("Dose logged");
+      refetch();
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
   };
 
   const confirmSkip = async () => {
@@ -35,6 +63,7 @@ export default function Today() {
     try {
       await skip.mutateAsync({ id: skipping, notes: `${reason}: ${note}` });
       toast.success("Dose skipped");
+      refetch();
     } catch (e: any) { toast.error(e?.message ?? "Failed"); }
     setSkipping(null);
     setNote("");
@@ -59,29 +88,31 @@ export default function Today() {
       </div>
 
       <div className="relative space-y-4">
-        {todayLogs.map((log, i) => {
-          const med = meds.find((m) => m.id === log.medicationId);
-          const time = format(new Date(log.scheduledTime), "hh:mm a");
-          const isPending = log.status === "pending";
-          const isMissed = log.status === "missed";
-          const isTaken = log.status === "taken" || log.status === "delayed";
-          const isSkipped = log.status === "skipped";
-          const isFuture = new Date(log.scheduledTime).getTime() > Date.now();
-          const isDueNow = isPending && !isFuture && Math.abs(Date.now() - +new Date(log.scheduledTime)) < 1000 * 60 * 90;
+        {todayLogs.map((dose, i) => {
+          const id = dose._id;
+          const medName = dose.medicationId?.name ?? "Medication";
+          const dosage = dose.medicationId?.dosage ?? "";
+          const time = safeFormat(dose.scheduledTime, "hh:mm a");
+          const isPending = dose.status === "pending";
+          const isMissed = dose.status === "missed";
+          const isTaken = dose.status === "taken";
+          const isDelayed = dose.status === "delayed";
+          const isSkipped = (dose.status as string) === "skipped";
+          const isFuture = new Date(dose.scheduledTime).getTime() > Date.now();
+          const isDueNow = isPending && !isFuture && Math.abs(Date.now() - +new Date(dose.scheduledTime)) < 1000 * 60 * 90;
 
           return (
-            <div key={log.id} className="relative flex items-start gap-4">
+            <div key={id} className="relative flex items-start gap-4">
               {i < todayLogs.length - 1 && <span className="absolute left-[18px] top-12 bottom-[-1rem] w-px bg-slate-200" />}
               <div className={`relative z-10 grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 ${
-                isTaken ? "border-success bg-success text-white" :
+                isTaken || isDelayed ? "border-success bg-success text-white" :
                 isMissed ? "border-destructive bg-destructive text-white" :
                 isDueNow ? "border-primary bg-white text-primary" :
                 "border-slate-200 bg-white text-slate-300"
               }`}>
-                {isTaken && <CheckCircle2 className="h-5 w-5" />}
+                {(isTaken || isDelayed) && <CheckCircle2 className="h-5 w-5" />}
                 {isMissed && <AlertTriangle className="h-5 w-5" />}
-                {isPending && !isMissed && <Clock className="h-4 w-4" />}
-                {isSkipped && <Clock className="h-4 w-4" />}
+                {(isPending || isSkipped) && <Clock className="h-4 w-4" />}
               </div>
 
               <div className={`flex-1 rounded-xl border p-4 ${
@@ -93,19 +124,24 @@ export default function Today() {
                     <Pill className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className={`text-xs font-bold uppercase tracking-wider ${isMissed ? "text-destructive" : isDueNow ? "text-primary" : "text-slate-400"}`}>
-                      {time} {isMissed && "• MISSED"} {isDueNow && "• DUE NOW"}
-                    </p>
-                    <h4 className="mt-0.5 text-base font-bold text-slate-900">{med?.name ?? "Medication"}</h4>
-                    <p className="text-xs text-slate-500">{med?.dosage}</p>
+                    <div className="flex items-center gap-2">
+                      <p className={`text-xs font-bold uppercase tracking-wider ${isMissed ? "text-destructive" : isDueNow ? "text-primary" : "text-slate-400"}`}>
+                        {time} {isMissed && "• MISSED"} {isDueNow && "• DUE NOW"}
+                      </p>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${STATUS_BADGE[dose.status] ?? "bg-slate-100 text-slate-600"}`}>
+                        {dose.status}
+                      </span>
+                    </div>
+                    <h4 className="mt-0.5 text-base font-bold text-slate-900">{medName}</h4>
+                    <p className="text-xs text-slate-500">{dosage}</p>
                   </div>
 
                   {isFuture && isPending && <Lock className="h-4 w-4 text-slate-300" />}
 
-                  {isTaken && (
+                  {(isTaken || isDelayed) && (
                     <div className="flex items-center gap-2">
                       <span className="rounded-full bg-success px-3 py-1.5 text-xs font-semibold text-white">
-                        Taken at {format(new Date(log.takenAt ?? log.scheduledTime), "hh:mm a")}
+                        Taken at {safeFormat(dose.takenAt ?? dose.scheduledTime, "hh:mm a")}
                       </span>
                       <button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                         <Pencil className="h-4 w-4" />
@@ -114,17 +150,17 @@ export default function Today() {
                   )}
 
                   {isMissed && (
-                    <button onClick={() => markTaken(log.id)} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+                    <button onClick={() => markTaken(id)} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
                       Log Late Dose
                     </button>
                   )}
 
                   {isPending && !isFuture && (
                     <div className="flex items-center gap-2">
-                      <button onClick={() => markTaken(log.id)} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-glow">
+                      <button onClick={() => markTaken(id)} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-glow">
                         Mark Taken
                       </button>
-                      <button onClick={() => setSkipping(log.id)} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      <button onClick={() => setSkipping(id)} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Skip
                       </button>
                     </div>
@@ -151,14 +187,15 @@ export default function Today() {
             <div>
               <p className="text-sm text-slate-500">Weekly Adherence Rate</p>
               <p className="text-4xl font-bold text-primary">
-                {summary?.adherenceRate ?? 0}% <span className="text-sm font-medium text-slate-500">This week</span>
+                {(() => {
+                  const meds = (summary as any)?.medications;
+                  const avg = meds?.length
+                    ? Math.round(meds.reduce((a: number, m: any) => a + m.adherence7d, 0) / meds.length)
+                    : 0;
+                  return avg;
+                })()}% <span className="text-sm font-medium text-slate-500">This week</span>
               </p>
             </div>
-          </div>
-          <div className="mt-6 grid grid-cols-7 gap-2 h-24 items-end">
-            {(summary?.dailyBreakdown?.slice(-7) ?? []).map((d, i) => (
-              <div key={i} className="rounded-t-lg bg-primary/80" style={{ height: `${Math.max(8, d.rate)}%` }} title={`${d.date}: ${d.rate}%`} />
-            ))}
           </div>
         </div>
         <div className="card-base bg-info p-6 text-white">

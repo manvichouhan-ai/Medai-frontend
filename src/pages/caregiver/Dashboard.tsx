@@ -41,15 +41,15 @@ export default function CaregiverDashboard() {
         <p className="text-sm text-slate-500">No patients yet.</p>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {patients.map((p) => {
+          {patients.map((p, i) => {
             const level = riskFromRate(p.adherenceRate);
             const r = RISK[level];
             return (
-              <div key={p.id} className={`card-base border-l-4 ${r.border} p-5`}>
+              <div key={p.id ?? p.email ?? i} className={`card-base border-l-4 ${r.border} p-5`}>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div className="grid h-12 w-12 place-items-center rounded-full bg-slate-200 text-slate-500 font-semibold">
-                      {p.fullName.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                      {(p.fullName ?? "?").split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
                     </div>
                     <div>
                       <p className="text-base font-bold text-slate-900">{p.fullName}</p>

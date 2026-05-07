@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { LayoutDashboard, Pill, Calendar, BarChart3, Bell, Plus, LogOut, Users, FileText, Activity, Settings } from "lucide-react";
 import { Logo } from "./Logo";
-import { useAuth } from "@/store/auth";
+import { useAuth } from "@/context/AuthContext";
 import { Role } from "@/types";
 
 const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.ComponentType<any> }[]> = {
@@ -35,8 +35,8 @@ interface SidebarProps {
 export function Sidebar({ open, onClose }: SidebarProps) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  if (!user) return null;
-  const items = NAV_BY_ROLE[user.role];
+  if (!user || !user.role) return null;
+  const items = NAV_BY_ROLE[user.role] ?? [];
 
   const handleLogout = async () => {
     await logout();

@@ -11,9 +11,11 @@ const TYPE_BADGE: Record<string, string> = {
 export function MedicationCard({ med }: { med: Medication }) {
   const times = med.frequency?.times ?? [];
   const type = med.type ?? "Prescription";
-  const daysLeft = med.daysLeft ?? 30;
+  const daysLeft = med.endDate
+    ? Math.max(0, Math.ceil((new Date(med.endDate).getTime() - Date.now()) / 86400000))
+    : "∞";
   return (
-    <Link to={`/patient/medications/${med.id}`} className="card-base block p-5 transition hover:shadow-md">
+    <Link to={`/patient/medications/${(med as any)._id ?? med.id}`} className="card-base block p-5 transition hover:shadow-md">
       <div className="flex items-start gap-4">
         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent text-primary">
           <Pill className="h-5 w-5" />

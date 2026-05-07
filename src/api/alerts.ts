@@ -1,9 +1,15 @@
-import { api } from "@/lib/api";
-import type { Alert, AlertStatus, AlertType } from "@/types";
+import api from "@/lib/api";
+import type { Alert } from "@/types";
 
 export const AlertsApi = {
-  list: (params?: { status?: AlertStatus; type?: AlertType }) =>
-    api.get<Alert[]>("/alerts", params as any),
-  acknowledge: (id: string) =>
-    api.patch<Alert>(`/alerts/${id}/acknowledge`),
+  list: async (params?: { unread?: boolean }): Promise<Alert[]> => {
+    const response = await api.get<any>("/alerts", { params: params?.unread ? { unread: "true" } : {} });
+    const d = response.data;
+    const arr = Array.isArray(d?.alerts) ? d.alerts : Array.isArray(d) ? d : [];
+    return arr;
+  },
+  acknowledge: async (id: string) => {
+    const response = await api.patch(`/alerts/${id}/acknowledge`);
+    return response.data;
+  },
 };

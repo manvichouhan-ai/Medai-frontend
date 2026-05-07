@@ -5,29 +5,36 @@ import { AIInsightCard } from "@/components/patient/AIInsightCard";
 import { MedicationCard } from "@/components/patient/MedicationCard";
 import { useMedications, useTodayDoses, useAdherenceSummary, useDoseLogs } from "@/hooks/queries";
 import { Link } from "react-router-dom";
-import { format } from "date-fns";
 import { calcStreak } from "@/utils/adherence";
 
 export default function PatientDashboard() {
-  const { data: meds = [] } = useMedications();
-  const { data: today = [] } = useTodayDoses();
+  const { data: meds } = useMedications();
+  const { data: today } = useTodayDoses();
   const { data: summary } = useAdherenceSummary("week");
-  const { data: logs = [] } = useDoseLogs();
+  const { data: logs } = useDoseLogs();
 
-  // Flatten today's scheduled doses
-  const flat = today.flatMap((m) =>
-    m.scheduledDoses.map((d) => ({ ...d, medication: m.medication }))
-  );
-  const upcoming = flat.filter((d) => !d.taken);
-  const next = upcoming[0];
+  const medications = Array.isArray(meds) ? meds : [];
+  const doseLogs = Array.isArray(logs) ? logs : [];
 
-  const adherenceRate = summary?.adherenceRate ?? 0;
-  const streak = calcStreak(logs);
-  const missedToday = logs.filter((l) => {
-    const d = new Date(l.scheduledTime);
-    const t = new Date();
-    return l.status === "missed" && d.toDateString() === t.toDateString();
-  }).length;
+  // Today doses are flat DoseLog objects with populated medicationId
+  const todayFlat = Array.isArray(today) ? today : [];
+  const pending = todayFlat.filter((d: any) => d.status === "pending");
+  const nextDose = [...pending].sort(
+    (a: any, b: any) => new Date(a.scheduledTime).getTime() - new Date(b.scheduledTime).getTime()
+  )[0] as any | undefined;
+  const nextTime = nextDose
+    ? new Date(nextDose.scheduledTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : "—";
+  const nextMedName = (nextDose?.medicationId as any)?.name ?? "";
+
+  // Adherence: average of adherence7d across all medications from summary
+  const summaryMeds: any[] = (summary as any)?.medications ?? [];
+  const adherenceRate = summaryMeds.length
+    ? Math.round(summaryMeds.reduce((a, m) => a + (m.adherence7d ?? 0), 0) / summaryMeds.length)
+    : 0;
+
+  const streak = calcStreak(doseLogs);
+  const missedToday = todayFlat.filter((d: any) => d.status === "missed").length;
 
   return (
     <AppLayout title="Overview">
@@ -51,11 +58,11 @@ export default function PatientDashboard() {
         />
         <StatCard
           label="Next Dose"
-          value={next ? next.time : "—"}
+          value={nextTime}
           icon={<Clock className="h-5 w-5" />}
           highlight
           pill={{ label: "Upcoming", tone: "success" }}
-          subline={next ? `${next.medication.name}` : undefined}
+          subline={nextMedName || undefined}
         />
         <StatCard
           label="Missed Doses"
@@ -82,8 +89,8 @@ export default function PatientDashboard() {
               </Link>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {meds.slice(0, 2).map((m) => (
-                <MedicationCard key={m.id} med={m} />
+              {medications.slice(0, 2).map((m) => (
+                <MedicationCard key={(m as any)._id ?? m.id} med={m} />
               ))}
             </div>
           </div>
@@ -93,33 +100,29 @@ export default function PatientDashboard() {
           <div className="card-base p-6">
             <h3 className="text-lg font-bold text-slate-900">Today's Timeline</h3>
             <div className="mt-5 space-y-5">
-              {flat.slice(0, 4).map((d, i) => {
-                const dot = d.taken ? "bg-success text-white" : "bg-slate-100 text-slate-400";
+              {todayFlat.slice(0, 4).map((d: any, i: number) => {
+                const isTaken = d.status === "taken" || d.status === "delayed";
+                const medName = (d.medicationId as any)?.name ?? "Medication";
+                const time = new Date(d.scheduledTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
                 return (
-                  <div key={`${d.medication.id}-${d.time}-${i}`} className="relative flex gap-3">
-                    {i < flat.slice(0, 4).length - 1 && (
+                  <div key={d._id ?? i} className="relative flex gap-3">
+                    {i < Math.min(todayFlat.length, 4) - 1 && (
                       <span className="absolute left-3 top-7 h-full w-px bg-slate-200" />
                     )}
-                    <div className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${dot} relative z-10`}>
-                      {d.taken ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-3 w-3" />}
+                    <div className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${isTaken ? "bg-success text-white" : "bg-slate-100 text-slate-400"} relative z-10`}>
+                      {isTaken ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-3 w-3" />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-slate-900">{d.time}</p>
-                      <p className="text-sm text-slate-700">
-                        {d.medication.name} {d.taken ? "taken" : "scheduled"}
-                      </p>
-                      <span
-                        className={`mt-1 inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                          d.taken ? "bg-success/10 text-success" : "bg-info/10 text-info"
-                        }`}
-                      >
-                        {d.taken ? "ON TIME" : "PENDING"}
+                      <p className="text-sm font-semibold text-slate-900">{time}</p>
+                      <p className="text-sm text-slate-700">{medName} {isTaken ? "taken" : d.status}</p>
+                      <span className={`mt-1 inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${isTaken ? "bg-success/10 text-success" : d.status === "missed" ? "bg-destructive/10 text-destructive" : "bg-info/10 text-info"}`}>
+                        {d.status}
                       </span>
                     </div>
                   </div>
                 );
               })}
-              {flat.length === 0 && <p className="text-sm text-slate-500">No doses today.</p>}
+              {todayFlat.length === 0 && <p className="text-sm text-slate-500">No doses today.</p>}
             </div>
           </div>
 

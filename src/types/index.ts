@@ -9,6 +9,7 @@ export interface NotificationPrefs {
 
 export interface User {
   id: string;
+  _id?: string;
   email: string;
   fullName: string;
   role: Role;
@@ -26,6 +27,7 @@ export interface MedicationFrequency {
 
 export interface Medication {
   id: string;
+  _id?: string;
   patientId: string;
   prescribedBy?: string;
   name: string;
@@ -47,8 +49,9 @@ export interface Medication {
 export type DoseStatus = "pending" | "taken" | "missed" | "delayed" | "skipped";
 
 export interface DoseLog {
-  id: string;
-  medicationId: string;
+  id?: string;
+  _id?: string;
+  medicationId: string | { _id: string; name: string; dosage: string };
   patientId: string;
   scheduledTime: string;
   takenAt?: string;
@@ -64,20 +67,19 @@ export interface TodayMedicationDose {
   scheduledDoses: { time: string; taken: boolean; logId: string | null }[];
 }
 
-export type AlertSeverity = "low" | "medium" | "high" | "critical";
-export type AlertStatus = "active" | "acknowledged" | "resolved";
-export type AlertType = "missed_dose" | "low_adherence" | "medication_refill";
+export type AlertType = "missed_dose" | "high_risk" | "delay" | "anomaly";
 
 export interface Alert {
-  id: string;
+  id?: string;
+  _id?: string;
   patientId: string;
   type: AlertType;
   message: string;
-  severity: AlertSeverity;
-  status: AlertStatus;
+  isRead: boolean;
+  triggeredBy: string;
+  channels: string[];
+  sentTo: string[];
   createdAt: string;
-  acknowledgedAt?: string;
-  resolvedAt?: string;
   // UI helpers
   title?: string;
 }

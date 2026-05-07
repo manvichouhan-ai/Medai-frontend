@@ -1,21 +1,30 @@
 import { AppLayout } from "@/components/layout/AppLayout";
-import { useAdherenceSummary, useAdherenceHistory, useMedications } from "@/hooks/queries";
+import { useAdherenceSummary, useAdherenceHistory, useDoseLogs } from "@/hooks/queries";
 import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { Flame, Trophy } from "lucide-react";
 import { calcStreak } from "@/utils/adherence";
-import { useDoseLogs } from "@/hooks/queries";
 
 export default function Analytics() {
-  const { data: meds = [] } = useMedications();
   const { data: month } = useAdherenceSummary("month");
-  const { data: quarter } = useAdherenceSummary("quarter");
-  const { data: history = [] } = useAdherenceHistory({ groupBy: "day" });
+  const { data: history } = useAdherenceHistory({ groupBy: "day" });
   const { data: logs = [] } = useDoseLogs();
 
-  const streak = calcStreak(logs);
-  const trend = (month?.dailyBreakdown ?? []).map((d, i) => ({ day: i + 1, adherence: d.rate }));
-  const heatSource = quarter?.dailyBreakdown?.slice(-84) ?? [];
-  const heat = heatSource.length ? heatSource.map((d) => d.rate / 100) : Array.from({ length: 84 }, () => 0);
+  const streak = calcStreak(Array.isArray(logs) ? logs : []);
+
+  const summaryMeds = (month as any)?.medications ?? [];
+  const avg30d = summaryMeds.length
+    ? Math.round(summaryMeds.reduce((a: number, m: any) => a + (m.adherence30d ?? 0), 0) / summaryMeds.length)
+    : 0;
+  const avg7d = summaryMeds.length
+    ? Math.round(summaryMeds.reduce((a: number, m: any) => a + (m.adherence7d ?? 0), 0) / summaryMeds.length)
+    : 0;
+
+  const historyArr = (history as any)?.history ?? (Array.isArray(history) ? history : []);
+  const trend = historyArr.slice(-30).map((d: any, i: number) => ({ day: i + 1, adherence: d.adherence ?? 0 }));
+  const heatSource = historyArr.slice(-84);
+  const heat = heatSource.length
+    ? heatSource.map((d: any) => (d.adherence ?? 0) / 100)
+    : Array.from({ length: 84 }, () => 0);
 
   return (
     <AppLayout title="Analytics">
@@ -26,12 +35,12 @@ export default function Analytics() {
         </div>
         <div className="card-base p-6 flex items-center gap-5">
           <div className="grid h-14 w-14 place-items-center rounded-2xl bg-success/10 text-success"><Trophy className="h-6 w-6" /></div>
-          <div><p className="text-xs uppercase font-semibold text-slate-400">Avg Delay</p><p className="text-3xl font-bold text-slate-900">{Math.round(month?.averageDelayMinutes ?? 0)}m</p></div>
+          <div><p className="text-xs uppercase font-semibold text-slate-400">7-Day Adherence</p><p className="text-3xl font-bold text-slate-900">{avg7d}% this week</p></div>
         </div>
         <div className="card-base p-6">
           <p className="text-xs uppercase font-semibold text-slate-400">30-Day Adherence</p>
-          <p className="text-3xl font-bold text-primary">{month?.adherenceRate ?? 0}%</p>
-          <p className="text-sm text-slate-500 mt-1">{month?.takenDoses ?? 0}/{month?.totalDoses ?? 0} doses taken</p>
+          <p className="text-3xl font-bold text-primary">{avg30d}%</p>
+          <p className="text-sm text-slate-500 mt-1">avg across {summaryMeds.length} medications</p>
         </div>
       </div>
 
@@ -65,33 +74,18 @@ export default function Analytics() {
           <h3 className="text-lg font-bold">Per Medication</h3>
           <table className="mt-4 w-full text-sm">
             <thead className="text-xs text-slate-500 uppercase">
-              <tr><th className="text-left py-2">Name</th><th className="text-right">Total</th><th className="text-right">Taken</th><th className="text-right">Missed</th><th className="text-right">%</th></tr>
+              <tr><th className="text-left py-2">Name</th><th className="text-right">7d %</th><th className="text-right">30d %</th><th className="text-right">Status</th><th className="text-right">Overall</th></tr>
             </thead>
             <tbody>
-              {meds.map((m) => {
-                const stats = (history ?? []).reduce(
-                  (acc, day) => {
-                    const r = day.medications.find((x) => x.medicationId === m.id);
-                    if (r) {
-                      acc.total += r.scheduledDoses;
-                      acc.taken += r.takenDoses;
-                      acc.missed += r.missedDoses;
-                    }
-                    return acc;
-                  },
-                  { total: 0, taken: 0, missed: 0 }
-                );
-                const pct = stats.total ? Math.round((stats.taken / stats.total) * 100) : 0;
-                return (
-                  <tr key={m.id} className="border-t border-slate-100">
-                    <td className="py-3 font-medium">{m.name}</td>
-                    <td className="text-right">{stats.total}</td>
-                    <td className="text-right text-success">{stats.taken}</td>
-                    <td className="text-right text-destructive">{stats.missed}</td>
-                    <td className="text-right font-bold text-primary">{pct}%</td>
-                  </tr>
-                );
-              })}
+              {summaryMeds.map((m: any) => (
+                <tr key={m.medicationId} className="border-t border-slate-100">
+                  <td className="py-3 font-medium">{m.name}</td>
+                  <td className="text-right">{m.adherence7d ?? 0}%</td>
+                  <td className="text-right text-success">{m.adherence30d ?? 0}%</td>
+                  <td className="text-right text-destructive">{m.adherence7d < 70 ? "⚠" : "✓"}</td>
+                  <td className="text-right font-bold text-primary">{m.adherence30d ?? 0}%</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

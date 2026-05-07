@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Bell, ArrowLeftRight, MessageSquare, Mail, Moon, Send, Clock as ClockIcon } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useSettings } from "@/store/settings";
-import { useAuth } from "@/store/auth";
+import { useAuth } from "@/context/AuthContext";
 import { NotificationsApi } from "@/api/notifications";
 import { toast } from "sonner";
 

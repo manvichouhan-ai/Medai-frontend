@@ -29,13 +29,32 @@ export const qk = {
 
 // ---------- Medications ----------
 export const useMedications = () =>
-  useQuery({ queryKey: qk.meds, queryFn: MedicationsApi.list });
+  useQuery({
+    queryKey: qk.meds,
+    queryFn: async () => {
+      const res = await MedicationsApi.list();
+      return (res as any)?.medications ?? res ?? [];
+    },
+  });
 
 export const useMedication = (id: string | undefined) =>
-  useQuery({ queryKey: qk.med(id ?? ""), queryFn: () => MedicationsApi.byId(id!), enabled: !!id });
+  useQuery({
+    queryKey: qk.med(id ?? ""),
+    queryFn: async () => {
+      const res = await MedicationsApi.byId(id!);
+      return (res as any)?.medication ?? res;
+    },
+    enabled: !!id,
+  });
 
 export const useTodayDoses = () =>
-  useQuery({ queryKey: qk.today, queryFn: MedicationsApi.today });
+  useQuery({
+    queryKey: qk.today,
+    queryFn: async () => {
+      const res = await MedicationsApi.today();
+      return (res as any)?.doses ?? res ?? [];
+    },
+  });
 
 export function useCreateMedication() {
   const qc = useQueryClient();
@@ -61,7 +80,13 @@ export function useDeleteMedication() {
 
 // ---------- Doses ----------
 export const useDoseLogs = (params?: Parameters<typeof DosesApi.list>[0]) =>
-  useQuery({ queryKey: qk.doses(params), queryFn: () => DosesApi.list(params) });
+  useQuery({
+    queryKey: qk.doses(params),
+    queryFn: async () => {
+      const res = await DosesApi.list(params);
+      return (res as any)?.logs ?? res ?? [];
+    },
+  });
 
 export function useTakeDose() {
   const qc = useQueryClient();

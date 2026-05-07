@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Mail, Lock, ArrowRight, Bell, BarChart3, Users, ShieldCheck, KeyRound } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/store/auth";
+import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/layout/Logo";
 
 const schema = z.object({
@@ -35,7 +35,7 @@ const FEATURES = [
 
 export default function Login() {
   const navigate = useNavigate();
-  const login = useAuth((s) => s.login);
+  const { login } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const {
     register,
@@ -46,9 +46,16 @@ export default function Login() {
   const onSubmit = async (data: FormData) => {
     setSubmitting(true);
     try {
-      const u = await login(data.email, data.password);
-      toast.success(`Welcome back, ${(u.fullName || u.email).split(" ")[0]}`);
-      navigate("/", { replace: true });
+      const user = await login(data.email, data.password);
+      toast.success(`Welcome back, ${(user.fullName || user.email).split(" ")[0]}`);
+
+      const redirectMap: Record<string, string> = {
+        patient: '/patient/dashboard',
+        caregiver: '/caregiver/dashboard',
+        doctor: '/doctor/dashboard',
+        admin: '/admin/metrics',
+      };
+      navigate(redirectMap[user.role] || '/', { replace: true });
     } catch (e: any) {
       toast.error(e.message ?? "Login failed");
     } finally {

@@ -8,9 +8,11 @@ export function calcAdherence(logs: DoseLog[]): number {
 }
 
 export function calcStreak(logs: DoseLog[]): number {
+  if (!Array.isArray(logs)) return 0;
   const byDay = new Map<string, DoseLog[]>();
   logs.forEach((l) => {
-    const day = l.scheduledTime.slice(0, 10);
+    const day = l.scheduledTime ? l.scheduledTime.slice(0, 10) : null;
+    if (!day) return;
     byDay.set(day, [...(byDay.get(day) ?? []), l]);
   });
   const days = Array.from(byDay.keys()).sort().reverse();

@@ -5,7 +5,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { usePatientSummary, usePatientNotes, useAddPatientNote } from "@/hooks/queries";
 import { Modal } from "@/components/common/Modal";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { safeFormat } from "@/lib/date";
 
 export default function PatientDetail() {
   const { id } = useParams();
@@ -105,7 +105,7 @@ export default function PatientDetail() {
                 <div key={a.id} className="rounded-lg bg-destructive/5 p-3">
                   <div className="flex items-center justify-between">
                     <p className="font-bold text-destructive text-sm">{a.title ?? a.type}</p>
-                    <span className="text-xs text-slate-500">{format(new Date(a.createdAt), "MMM d, hh:mm a")}</span>
+                    <span className="text-xs text-slate-500">{safeFormat(a.createdAt, "MMM d, hh:mm a")}</span>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">{a.message}</p>
                 </div>
@@ -124,7 +124,7 @@ export default function PatientDetail() {
                 <div key={n.id} className="border-l-2 border-primary/40 pl-3">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold">{n.authorName ?? "Caregiver"}</p>
-                    <span className="text-xs text-slate-400">{format(new Date(n.createdAt), "MMM d, hh:mm a")}</span>
+                    <span className="text-xs text-slate-400">{safeFormat(n.createdAt, "MMM d, hh:mm a")}</span>
                   </div>
                   <p className="mt-1 text-sm italic text-slate-600">"{n.content}"</p>
                 </div>
