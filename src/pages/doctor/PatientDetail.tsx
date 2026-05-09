@@ -19,7 +19,7 @@ import {
   useCreateIntervention,
   useDoctorInterventions,
 } from "@/hooks/queries";
-import { Pill, Send, BellRing, CalendarClock, NotebookPen } from "lucide-react";
+import { Pill, Send, BellRing, CalendarClock, NotebookPen, Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import type { MockPatient, MockDose } from "@/features/shared/mock/patients";
@@ -91,17 +91,7 @@ export default function DoctorPatientDetail() {
     }));
   }, [adherenceHistory]);
 
-  // Prepare prediction data
-  const prediction = riskData ? {
-    patientId: id!,
-    riskScore: riskData.overallRisk,
-    riskLevel: riskData.riskLevel,
-    confidence: 0.8,
-    factors: riskData.factors,
-    insight: riskData.recommendations[0] || "AI analysis complete",
-    recommendation: riskData.recommendations.join(" "),
-    predictedRate7d: 75,
-  } : null;
+  const prediction = riskData ?? null;
 
   // Calculate recent missed doses
   const recentMissedDoses = useMemo(() => {
