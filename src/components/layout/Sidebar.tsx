@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Pill, Calendar, BarChart3, Bell, Plus, LogOut, Users, FileText, Activity, Settings, Stethoscope, Heart } from "lucide-react";
+import { LayoutDashboard, Pill, Calendar, BarChart3, Bell, LogOut, FileText, Activity, Settings, Stethoscope, Heart, UserPlus, HeartHandshake } from "lucide-react";
 import { Logo } from "./Logo";
 import { useAuth } from "@/context/AuthContext";
 import { Role } from "@/types";
@@ -21,6 +21,8 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Compone
   doctor: [
     { to: "/doctor/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/doctor/patients", label: "Patients", icon: Stethoscope },
+    { to: "/doctor/patients/create", label: "Add Patient", icon: UserPlus },
+    { to: "/doctor/caregivers/create", label: "Add Caregiver", icon: HeartHandshake },
     { to: "/doctor/alerts", label: "Alerts", icon: Bell },
     { to: "/doctor/reports", label: "Reports", icon: FileText },
   ],
@@ -36,8 +38,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onClose }: SidebarProps) {
-  const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   if (!user || !user.role) return null;
   const items = NAV_BY_ROLE[user.role] ?? [];
 
@@ -88,17 +90,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             );
           })}
         </nav>
-        {user.role === "patient" ? (
-          <div className="p-4">
-            <button
-              onClick={() => navigate("/patient/medications?add=1")}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary-glow"
-            >
-              <Plus className="h-4 w-4" />
-              Add Medication
-            </button>
-          </div>
-        ) : null}
+        {null}
         <button
           onClick={handleLogout}
           className="flex items-center gap-3 border-t border-slate-100 px-6 py-4 text-sm text-slate-500 hover:text-slate-900"

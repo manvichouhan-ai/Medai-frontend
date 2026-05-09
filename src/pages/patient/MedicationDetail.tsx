@@ -1,23 +1,15 @@
 import { Link, useParams } from "react-router-dom";
-import { ChevronRight, Pencil, CheckCircle2 } from "lucide-react";
+import { ChevronRight, CheckCircle2, Lock } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import {
-  useMedication,
-  useDoseLogs,
-  useDeleteMedication,
-} from "@/hooks/queries";
+import { useMedication, useDoseLogs } from "@/hooks/queries";
 import { safeFormat } from "@/lib/date";
 import { BarChart, Bar, ResponsiveContainer, XAxis, Cell } from "recharts";
 import { calcAdherence } from "@/utils/adherence";
-import { toast } from "sonner";
-import { useNavigate } from "react-router-dom";
 
 export default function MedicationDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { data: med, isLoading } = useMedication(id);
   const { data: logs = [] } = useDoseLogs({ medicationId: id });
-  const remove = useDeleteMedication();
 
   if (isLoading)
     return (
@@ -51,17 +43,6 @@ export default function MedicationDetail() {
     });
   const pct = calcAdherence(logs);
 
-  const handleDelete = async () => {
-    if (!confirm("Delete this medication?")) return;
-    try {
-      await remove.mutateAsync((med as any)._id ?? med.id);
-      toast.success("Deleted");
-      navigate("/patient/medications");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed");
-    }
-  };
-
   return (
     <AppLayout title={med?.name ?? "Medication"} search="Search medications…">
       <nav className="mb-2 flex items-center gap-1.5 text-sm text-slate-500">
@@ -72,18 +53,13 @@ export default function MedicationDetail() {
         <span className="text-primary">{med.name}</span>
       </nav>
 
-      <div className="mb-6 flex items-end justify-between">
+      <div className="mb-6">
         <h1 className="text-4xl font-bold text-slate-900">
           {med.name} {med.dosage}
         </h1>
-        <div className="flex gap-2">
-          <button
-            onClick={handleDelete}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <Pencil className="h-4 w-4" /> Delete
-          </button>
-        </div>
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+          <Lock className="h-3 w-3" /> Managed by your doctor
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

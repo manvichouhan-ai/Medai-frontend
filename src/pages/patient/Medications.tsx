@@ -1,38 +1,25 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Pill, Plus } from "lucide-react";
+import { Pill, Stethoscope } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useMedications } from "@/hooks/queries";
 import { MedicationCard } from "@/components/patient/MedicationCard";
-import { AddMedicationModal } from "@/components/patient/AddMedicationModal";
 import { EmptyState } from "@/components/common/EmptyState";
 
 export default function Medications() {
   const { data: meds = [], isLoading, isError, error } = useMedications();
-  const [open, setOpen] = useState(false);
-  const [params, setParams] = useSearchParams();
-
-  useEffect(() => {
-    if (params.get("add") === "1") {
-      setOpen(true);
-      params.delete("add");
-      setParams(params, { replace: true });
-    }
-  }, [params, setParams]);
 
   return (
     <AppLayout title="Medications" search="Search medications…">
-      <div className="mb-6 flex items-end justify-between">
+      <div className="mb-6">
+        <h2 className="text-2xl font-bold text-slate-900">Your prescriptions</h2>
+        <p className="text-sm text-slate-500">All medications and supplements assigned by your doctor</p>
+      </div>
+
+      <div className="mb-6 flex items-start gap-3 rounded-xl border border-info/30 bg-info/5 p-4 text-sm text-slate-700">
+        <Stethoscope className="mt-0.5 h-5 w-5 shrink-0 text-info" />
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Manage your prescriptions</h2>
-          <p className="text-sm text-slate-500">All your active medications and supplements</p>
+          <p className="font-semibold text-slate-900">Medication plans are managed by your doctor.</p>
+          <p className="mt-0.5 text-xs text-slate-500">You can view your schedule and track adherence, but cannot add or edit prescriptions.</p>
         </div>
-        <button
-          onClick={() => setOpen(true)}
-          className="hidden md:inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary-glow"
-        >
-          <Plus className="h-4 w-4" /> New Prescription
-        </button>
       </div>
 
       {isLoading ? (
@@ -42,13 +29,8 @@ export default function Medications() {
       ) : meds.length === 0 ? (
         <EmptyState
           icon={<Pill className="h-6 w-6" />}
-          title="No medications added yet"
-          description="Track schedules, get reminders, and visualize your adherence over time."
-          action={
-            <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">
-              <Plus className="h-4 w-4" /> Add Medication
-            </button>
-          }
+          title="No medications assigned yet"
+          description="Your doctor hasn't assigned any prescriptions. Check back later."
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -57,8 +39,6 @@ export default function Medications() {
           ))}
         </div>
       )}
-
-      <AddMedicationModal open={open} onClose={() => setOpen(false)} />
     </AppLayout>
   );
 }
