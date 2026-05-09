@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PatientHeader } from "@/features/patients/components/PatientHeader";
 import { SectionCard, EmptyState } from "@/features/shared/ui";
-import { MedicationTimelineRow } from "@/features/medications/components/MedicationTimelineRow";
+import { DoseCompletionCard } from "@/components/caregiver/DoseCompletionCard";
 import { usePatientSummary, useDoctorPatientDoseLogs, useAlerts } from "@/hooks/queries";
 import { Phone, Stethoscope, AlertTriangle, Lock, Mail } from "lucide-react";
 import { toast } from "sonner";
@@ -60,28 +60,9 @@ export default function CaregiverPatientDetail() {
     adherenceRate: adherenceSummary.weeklyRate,
   };
   
-  // Transform dose logs to match expected structure
-  const doses = doseLogs
-    .filter((log: DoseLog) => log.status !== 'skipped') // Filter out skipped doses
-    .map((log: DoseLog) => ({
-      id: log.id || `${log.medicationId}-${log.scheduledTime}`,
-      patientId: id || "",
-      medicationId: typeof log.medicationId === 'object' ? log.medicationId._id : log.medicationId,
-      medicationName: typeof log.medicationId === 'object' ? log.medicationId.name : 'Medication',
-      dosage: typeof log.medicationId === 'object' ? log.medicationId.dosage : '',
-      scheduledAt: log.scheduledTime,
-      status: log.status as "pending" | "taken" | "missed" | "delayed", // Type assertion
-      takenAt: log.takenAt,
-      assistedBy: undefined,
-    }));
-
-  const taken = doses.filter((d) => d.status === "taken").length;
+  const doses = doseLogs.filter((log: DoseLog) => log.status !== 'skipped');
+  const taken = doses.filter((d) => d.status === "taken" || d.status === "delayed").length;
   const patientAlerts = alerts.filter((a: Alert) => a.patientId === id);
-
-  const assist = (doseId: string) => {
-    // TODO: Implement API call to mark dose as assisted
-    toast.success("Marked as assisted");
-  };
 
   return (
     <AppLayout title={patient.fullName}>
@@ -105,7 +86,7 @@ export default function CaregiverPatientDetail() {
             <div className="space-y-3">
               {doses.length === 0 && <p className="text-sm text-slate-500">No doses scheduled today.</p>}
               {doses.map((d) => (
-                <MedicationTimelineRow key={d.id} dose={d} canAssist onAssist={() => assist(d.id)} />
+                <DoseCompletionCard key={(d as any)._id ?? d.id} dose={d} />
               ))}
             </div>
           </SectionCard>

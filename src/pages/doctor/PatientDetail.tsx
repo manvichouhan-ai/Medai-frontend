@@ -8,6 +8,8 @@ import { AdherenceChart } from "@/features/adherence/components/AdherenceChart";
 import { AdherenceBars } from "@/features/adherence/components/AdherenceBars";
 import { RiskPredictionCard } from "@/features/ai/components/RiskPredictionCard";
 import { MedicationTimelineRow } from "@/features/medications/components/MedicationTimelineRow";
+import { CaregiverAssignment } from "@/components/doctor/CaregiverAssignment";
+import { MedicationScheduler } from "@/components/doctor/MedicationScheduler";
 import {
   useDoctorPatient,
   useDoctorPatientMedications,
@@ -144,28 +146,8 @@ export default function DoctorPatientDetail() {
             <AdherenceBars data={weeklyAdherence} />
           </SectionCard>
 
-          <SectionCard title="Active Medications">
-            {medications.length === 0 ? (
-              <EmptyState icon={Inbox} title="No active medications" />
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {medications.map((m) => (
-                  <li key={m.id} className="flex items-center gap-4 py-3">
-                    <div className="grid h-10 w-10 place-items-center rounded-lg bg-accent text-primary">
-                      <Pill className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-slate-900">{m.name} <span className="text-slate-500">{m.dosage}</span></p>
-                      <p className="text-xs text-slate-500">{m.frequency?.times?.join(", ") || "N/A"} · {m.instructions || "N/A"}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className={`text-sm font-bold ${m.adherenceRate !== undefined && m.adherenceRate >= 85 ? "text-success" : m.adherenceRate !== undefined && m.adherenceRate >= 70 ? "text-warning" : "text-destructive"}`}>{m.adherenceRate ?? 0}%</p>
-                      <p className="text-xs text-slate-400">Active</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <SectionCard title="Treatment Plan & Schedule">
+            <MedicationScheduler patientId={id!} />
           </SectionCard>
 
           <SectionCard title="Today's Dose Timeline">
@@ -249,10 +231,8 @@ export default function DoctorPatientDetail() {
         <div className="space-y-6">
           <RiskPredictionCard prediction={prediction} patientName={patient.fullName} />
 
-          <SectionCard title="Caregiver">
-            <p className="font-semibold text-slate-900">{patient.caregiver}</p>
-            <p className="text-xs text-slate-500">Primary caregiver</p>
-            <p className="mt-3 text-xs text-slate-500">Emergency: {patient.emergencyContact}</p>
+          <SectionCard title="Assign Caregiver">
+            <CaregiverAssignment patientId={id!} />
           </SectionCard>
 
           <SectionCard title="Recent Alerts">
