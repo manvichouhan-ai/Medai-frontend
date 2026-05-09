@@ -156,7 +156,7 @@ export default function DoctorPatientDetail() {
 
           <SectionCard title="Active Medications">
             {medications.length === 0 ? (
-              <EmptyState message="No active medications" />
+              <EmptyState icon={Inbox} title="No active medications" />
             ) : (
               <ul className="divide-y divide-slate-100">
                 {medications.map((m) => (
@@ -181,7 +181,7 @@ export default function DoctorPatientDetail() {
           <SectionCard title="Today's Dose Timeline">
             <div className="space-y-3">
               {doseLogs.length === 0 ? (
-                <EmptyState message="No doses scheduled today" />
+                <EmptyState icon={Inbox} title="No doses scheduled today" />
               ) : (
                 doseLogs.slice(0, 5).map((d) => (
                   <MedicationTimelineRow key={d.id} dose={{
@@ -201,7 +201,7 @@ export default function DoctorPatientDetail() {
 
           <SectionCard title="Recent Missed Doses">
             {recentMissedDoses.length === 0 ? (
-              <EmptyState message="No recent missed doses" />
+              <EmptyState icon={Inbox} title="No recent missed doses" />
             ) : (
               <ul className="divide-y divide-slate-100">
                 {recentMissedDoses.map((d) => (
@@ -231,7 +231,7 @@ export default function DoctorPatientDetail() {
           <SectionCard title="Doctor Notes" action={<NotebookPen className="h-4 w-4 text-slate-400" />}>
             <ul className="mb-4 space-y-3">
               {notes.length === 0 ? (
-                <EmptyState message="No notes yet" />
+                <EmptyState icon={Inbox} title="No notes yet" />
               ) : (
                 notes.map((n, i) => (
                   <li key={i} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm">
@@ -267,7 +267,7 @@ export default function DoctorPatientDetail() {
 
           <SectionCard title="Recent Alerts">
             {alerts.length === 0 ? (
-              <EmptyState message="No recent alerts" />
+              <EmptyState icon={Inbox} title="No recent alerts" />
             ) : (
               <ul className="space-y-3">
                 {alerts.slice(0, 4).map((a) => (
@@ -284,7 +284,7 @@ export default function DoctorPatientDetail() {
             {isLoadingInterventions ? (
               <p className="text-sm text-slate-500">Loading…</p>
             ) : interventions.length === 0 ? (
-              <EmptyState message="No interventions recorded" />
+              <EmptyState icon={Inbox} title="No interventions recorded" />
             ) : (
               <ul className="space-y-3">
                 {interventions.slice(0, 5).map((intervention: Intervention) => (

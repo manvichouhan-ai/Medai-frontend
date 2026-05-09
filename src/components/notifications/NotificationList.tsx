@@ -37,7 +37,7 @@ export function NotificationList({ notifications, isLoading, error, onMarkAsRead
 
   if (notifications.length === 0) {
     return (
-      <EmptyState message="No notifications" />
+      <EmptyState icon={Inbox} title="No notifications" />
     );
   }
 
