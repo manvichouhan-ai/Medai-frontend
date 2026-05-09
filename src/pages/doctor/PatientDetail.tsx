@@ -8,6 +8,8 @@ import { AdherenceChart } from "@/features/adherence/components/AdherenceChart";
 import { AdherenceBars } from "@/features/adherence/components/AdherenceBars";
 import { RiskPredictionCard } from "@/features/ai/components/RiskPredictionCard";
 import { MedicationTimelineRow } from "@/features/medications/components/MedicationTimelineRow";
+import { CaregiverAssignment } from "@/components/doctor/CaregiverAssignment";
+import { MedicationScheduler } from "@/components/doctor/MedicationScheduler";
 import {
   useDoctorPatient,
   useDoctorPatientMedications,
@@ -19,7 +21,7 @@ import {
   useCreateIntervention,
   useDoctorInterventions,
 } from "@/hooks/queries";
-import { Pill, Send, BellRing, CalendarClock, NotebookPen } from "lucide-react";
+import { Pill, Send, BellRing, CalendarClock, NotebookPen, Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import type { MockPatient, MockDose } from "@/features/shared/mock/patients";
@@ -91,17 +93,7 @@ export default function DoctorPatientDetail() {
     }));
   }, [adherenceHistory]);
 
-  // Prepare prediction data
-  const prediction = riskData ? {
-    patientId: id!,
-    riskScore: riskData.overallRisk,
-    riskLevel: riskData.riskLevel,
-    confidence: 0.8,
-    factors: riskData.factors,
-    insight: riskData.recommendations[0] || "AI analysis complete",
-    recommendation: riskData.recommendations.join(" "),
-    predictedRate7d: 75,
-  } : null;
+  const prediction = riskData ?? null;
 
   // Calculate recent missed doses
   const recentMissedDoses = useMemo(() => {
@@ -154,34 +146,14 @@ export default function DoctorPatientDetail() {
             <AdherenceBars data={weeklyAdherence} />
           </SectionCard>
 
-          <SectionCard title="Active Medications">
-            {medications.length === 0 ? (
-              <EmptyState message="No active medications" />
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {medications.map((m) => (
-                  <li key={m.id} className="flex items-center gap-4 py-3">
-                    <div className="grid h-10 w-10 place-items-center rounded-lg bg-accent text-primary">
-                      <Pill className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-slate-900">{m.name} <span className="text-slate-500">{m.dosage}</span></p>
-                      <p className="text-xs text-slate-500">{m.frequency?.times?.join(", ") || "N/A"} · {m.instructions || "N/A"}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className={`text-sm font-bold ${m.adherenceRate !== undefined && m.adherenceRate >= 85 ? "text-success" : m.adherenceRate !== undefined && m.adherenceRate >= 70 ? "text-warning" : "text-destructive"}`}>{m.adherenceRate ?? 0}%</p>
-                      <p className="text-xs text-slate-400">Active</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <SectionCard title="Treatment Plan & Schedule">
+            <MedicationScheduler patientId={id!} />
           </SectionCard>
 
           <SectionCard title="Today's Dose Timeline">
             <div className="space-y-3">
               {doseLogs.length === 0 ? (
-                <EmptyState message="No doses scheduled today" />
+                <EmptyState icon={Inbox} title="No doses scheduled today" />
               ) : (
                 doseLogs.slice(0, 5).map((d) => (
                   <MedicationTimelineRow key={d.id} dose={{
@@ -201,7 +173,7 @@ export default function DoctorPatientDetail() {
 
           <SectionCard title="Recent Missed Doses">
             {recentMissedDoses.length === 0 ? (
-              <EmptyState message="No recent missed doses" />
+              <EmptyState icon={Inbox} title="No recent missed doses" />
             ) : (
               <ul className="divide-y divide-slate-100">
                 {recentMissedDoses.map((d) => (
@@ -231,7 +203,7 @@ export default function DoctorPatientDetail() {
           <SectionCard title="Doctor Notes" action={<NotebookPen className="h-4 w-4 text-slate-400" />}>
             <ul className="mb-4 space-y-3">
               {notes.length === 0 ? (
-                <EmptyState message="No notes yet" />
+                <EmptyState icon={Inbox} title="No notes yet" />
               ) : (
                 notes.map((n, i) => (
                   <li key={i} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm">
@@ -259,15 +231,13 @@ export default function DoctorPatientDetail() {
         <div className="space-y-6">
           <RiskPredictionCard prediction={prediction} patientName={patient.fullName} />
 
-          <SectionCard title="Caregiver">
-            <p className="font-semibold text-slate-900">{patient.caregiver}</p>
-            <p className="text-xs text-slate-500">Primary caregiver</p>
-            <p className="mt-3 text-xs text-slate-500">Emergency: {patient.emergencyContact}</p>
+          <SectionCard title="Assign Caregiver">
+            <CaregiverAssignment patientId={id!} />
           </SectionCard>
 
           <SectionCard title="Recent Alerts">
             {alerts.length === 0 ? (
-              <EmptyState message="No recent alerts" />
+              <EmptyState icon={Inbox} title="No recent alerts" />
             ) : (
               <ul className="space-y-3">
                 {alerts.slice(0, 4).map((a) => (
@@ -284,7 +254,7 @@ export default function DoctorPatientDetail() {
             {isLoadingInterventions ? (
               <p className="text-sm text-slate-500">Loading…</p>
             ) : interventions.length === 0 ? (
-              <EmptyState message="No interventions recorded" />
+              <EmptyState icon={Inbox} title="No interventions recorded" />
             ) : (
               <ul className="space-y-3">
                 {interventions.slice(0, 5).map((intervention: Intervention) => (

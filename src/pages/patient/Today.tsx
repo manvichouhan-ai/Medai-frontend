@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Clock, AlertTriangle, Pill, Lock, Sparkles, Pencil, Plus } from "lucide-react";
+import { CheckCircle2, Clock, AlertTriangle, Pill, Lock, Sparkles, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { safeFormat } from "@/lib/date";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -167,10 +167,6 @@ export default function Today() {
         })}
         {todayLogs.length === 0 && <p className="text-sm text-slate-500">No doses scheduled for today.</p>}
       </div>
-
-      <button onClick={() => toast.info("Open the Medications page to add a new prescription")} className="fixed bottom-8 right-8 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 hover:bg-primary-glow">
-        <Plus className="h-6 w-6" />
-      </button>
 
       <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 card-base p-6">

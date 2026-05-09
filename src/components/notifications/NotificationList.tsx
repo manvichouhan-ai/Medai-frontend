@@ -2,6 +2,7 @@ import { format, isToday, isThisWeek, startOfWeek } from "date-fns";
 import { NotificationItem } from "./NotificationItem";
 import type { Alert } from "@/types";
 import { EmptyState } from "@/features/shared/ui";
+import { Inbox } from "lucide-react";
 
 interface NotificationListProps {
   notifications: Alert[];
@@ -37,7 +38,7 @@ export function NotificationList({ notifications, isLoading, error, onMarkAsRead
 
   if (notifications.length === 0) {
     return (
-      <EmptyState message="No notifications" />
+      <EmptyState icon={Inbox} title="No notifications" />
     );
   }
 

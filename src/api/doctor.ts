@@ -1,6 +1,35 @@
 import api from "@/lib/api";
 import { normalizeIds } from "@/lib/normalize";
 import type { PatientSummary, Alert, DoseLog, Medication, RiskScore, AIInsightsResponse, AdherenceHistoryEntry } from "@/types";
+import type { MedicationCreateInput } from "@/api/medications";
+
+export interface DoctorCreatePatientInput {
+  fullName: string;
+  email: string;
+  password: string;
+  phone?: string;
+  age?: number;
+  gender?: "male" | "female" | "other";
+  conditions?: string[];
+  emergencyContact?: string;
+}
+
+export interface DoctorCreateCaregiverInput {
+  fullName: string;
+  email: string;
+  password: string;
+  phone?: string;
+  relationship?: string;
+  address?: string;
+}
+
+export interface CaregiverInfo {
+  id: string;
+  fullName: string;
+  email: string;
+  relationship?: string;
+  patientCount: number;
+}
 
 /**
  * Doctor API Service
@@ -26,6 +55,43 @@ export const DoctorApi = {
     const d = response.data;
     const arr = Array.isArray(d) ? d : Array.isArray(d?.patients) ? d.patients : Array.isArray(d?.data) ? d.data : [];
     return normalizeIds(arr);
+  },
+
+  createPatient: async (input: DoctorCreatePatientInput) => {
+    const response = await api.post<any>("/doctor/patients", input);
+    return response.data;
+  },
+
+  createCaregiver: async (input: DoctorCreateCaregiverInput) => {
+    const response = await api.post<any>("/doctor/caregivers", input);
+    return response.data;
+  },
+
+  caregivers: async (): Promise<CaregiverInfo[]> => {
+    const response = await api.get<any>("/doctor/caregivers");
+    const d = response.data;
+    const arr = Array.isArray(d) ? d : Array.isArray(d?.caregivers) ? d.caregivers : Array.isArray(d?.data) ? d.data : [];
+    return normalizeIds(arr);
+  },
+
+  assignCaregiver: async (patientId: string, caregiverId: string) => {
+    const response = await api.post<any>(`/doctor/patients/${patientId}/assign-caregiver`, { caregiverId });
+    return response.data;
+  },
+
+  createMedicationForPatient: async (patientId: string, input: MedicationCreateInput) => {
+    const response = await api.post<Medication>(`/doctor/patients/${patientId}/medications`, input);
+    return response.data;
+  },
+
+  updateMedication: async (id: string, patch: Partial<MedicationCreateInput>) => {
+    const response = await api.patch<Medication>(`/doctor/medications/${id}`, patch);
+    return response.data;
+  },
+
+  deleteMedication: async (id: string) => {
+    const response = await api.delete<void>(`/doctor/medications/${id}`);
+    return response.data;
   },
 
   /**

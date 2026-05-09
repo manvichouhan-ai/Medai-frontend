@@ -4,7 +4,7 @@ import { AdminApi } from "@/api/admin";
 import { AiApi } from "@/api/ai";
 import { AlertsApi, type AlertListParams } from "@/api/alerts";
 import { CaregiverApi } from "@/api/caregiver";
-import { DoctorApi } from "@/api/doctor";
+import { DoctorApi, type DoctorCreatePatientInput, type DoctorCreateCaregiverInput } from "@/api/doctor";
 import { DosesApi } from "@/api/doses";
 import { MedicationsApi, type MedicationCreateInput } from "@/api/medications";
 import { ReportsApi } from "@/api/reports";
@@ -322,5 +322,69 @@ export function useEscalateAlert() {
       qc.invalidateQueries({ queryKey: ["doctor", "alerts"] });
       qc.invalidateQueries({ queryKey: ["alerts"] });
     },
+  });
+}
+
+// ---------- Doctor: patient/caregiver management ----------
+export const useCaregivers = () =>
+  useQuery({
+    queryKey: ["doctor", "caregivers"],
+    queryFn: DoctorApi.caregivers,
+    staleTime: 5 * 60 * 1000,
+  });
+
+export function useCreatePatient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DoctorCreatePatientInput) => DoctorApi.createPatient(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.doctorPatients }),
+  });
+}
+
+export function useCreateCaregiver() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DoctorCreateCaregiverInput) => DoctorApi.createCaregiver(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["doctor", "caregivers"] }),
+  });
+}
+
+export function useAssignCaregiver() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ patientId, caregiverId }: { patientId: string; caregiverId: string }) =>
+      DoctorApi.assignCaregiver(patientId, caregiverId),
+    onSuccess: (_, { patientId }) => {
+      qc.invalidateQueries({ queryKey: ["doctor", "caregivers"] });
+      qc.invalidateQueries({ queryKey: qk.doctorPatient(patientId) });
+    },
+  });
+}
+
+export function useDoctorCreateMedication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ patientId, input }: { patientId: string; input: MedicationCreateInput }) =>
+      DoctorApi.createMedicationForPatient(patientId, input),
+    onSuccess: (_, { patientId }) => {
+      qc.invalidateQueries({ queryKey: qk.doctorPatientMeds(patientId) });
+    },
+  });
+}
+
+export function useDoctorUpdateMedication(patientId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Partial<MedicationCreateInput> }) =>
+      DoctorApi.updateMedication(id, patch),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.doctorPatientMeds(patientId) }),
+  });
+}
+
+export function useDoctorDeleteMedication(patientId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => DoctorApi.deleteMedication(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.doctorPatientMeds(patientId) }),
   });
 }

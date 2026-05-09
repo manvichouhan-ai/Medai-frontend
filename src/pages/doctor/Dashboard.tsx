@@ -63,13 +63,11 @@ export default function DoctorDashboard() {
               key={p.id}
               prediction={{
                 patientId: p.id,
-                riskScore: 100 - (p.adherenceRate || 0),
+                overallRisk: 100 - (p.adherenceRate || 0),
                 riskLevel: p.adherenceRate < 70 ? "high" : p.adherenceRate < 85 ? "medium" : "low",
-                confidence: 0.8,
                 factors: [],
-                insight: `${p.adherenceRate}% adherence rate`,
-                recommendation: p.adherenceRate < 70 ? "Immediate intervention recommended" : "Continue monitoring",
-                predictedRate7d: p.adherenceRate || 0,
+                recommendations: [p.adherenceRate < 70 ? "Immediate intervention recommended" : "Continue monitoring"],
+                calculatedAt: new Date().toISOString(),
               }}
               patientName={p.fullName}
             />
