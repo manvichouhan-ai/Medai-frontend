@@ -1,0 +1,91 @@
+import { useMemo, useState } from "react";
+import { Search, UserCheck, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+import { useCaregivers, useAssignCaregiver } from "@/hooks/queries";
+
+const MAX = 3;
+
+export function CaregiverAssignment({ patientId }: { patientId: string }) {
+  const { data: caregivers = [], isLoading } = useCaregivers();
+  const assign = useAssignCaregiver();
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<string>("");
+
+  const filtered = useMemo(
+    () => caregivers.filter((c) => c.fullName.toLowerCase().includes(q.toLowerCase())),
+    [caregivers, q]
+  );
+
+  const handleAssign = async () => {
+    if (!selected) return;
+    try {
+      await assign.mutateAsync({ patientId, caregiverId: selected });
+      toast.success("Caregiver assigned");
+      setSelected("");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to assign caregiver");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search caregivers…"
+          className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+        />
+      </div>
+      {isLoading ? (
+        <p className="text-sm text-slate-500">Loading caregivers…</p>
+      ) : filtered.length === 0 ? (
+        <p className="text-sm text-slate-500">No caregivers found.</p>
+      ) : (
+        <ul className="max-h-64 space-y-2 overflow-auto">
+          {filtered.map((c) => {
+            const atMax = (c.patientCount ?? 0) >= MAX;
+            return (
+              <li
+                key={c.id}
+                className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
+                  selected === c.id ? "border-primary bg-accent/40" : "border-slate-200 bg-white"
+                } ${atMax ? "opacity-60" : ""}`}
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900">{c.fullName}</p>
+                  <p className="text-xs text-slate-500">
+                    {c.relationship || "Caregiver"} · {c.patientCount ?? 0}/{MAX} patients
+                  </p>
+                </div>
+                {atMax ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-warning">
+                    <AlertTriangle className="h-3 w-3" /> Max capacity
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => setSelected(c.id)}
+                    disabled={atMax}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      selected === c.id ? "bg-primary text-primary-foreground" : "border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {selected === c.id ? "Selected" : "Select"}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <button
+        disabled={!selected || assign.isPending}
+        onClick={handleAssign}
+        className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-glow disabled:opacity-60"
+      >
+        <UserCheck className="h-4 w-4" /> {assign.isPending ? "Assigning…" : "Assign Caregiver"}
+      </button>
+    </div>
+  );
+}
