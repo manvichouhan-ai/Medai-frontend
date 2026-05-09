@@ -2,22 +2,51 @@ import { useMemo, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader, FilterChip, EmptyState } from "@/features/shared/ui";
 import { AlertCard } from "@/features/alerts/components/AlertCard";
-import { mockAlerts } from "@/features/shared/mock/patients";
+import { useAlerts } from "@/hooks/queries";
 import { BellOff } from "lucide-react";
 import { toast } from "sonner";
+import type { Alert, AlertStatus } from "@/types";
 
-type Tab = "all" | "active" | "resolved" | "escalated";
+type Tab = "all" | "active" | "resolved" | "acknowledged";
 
 export default function CaregiverAlerts() {
   const [tab, setTab] = useState<Tab>("active");
-  const [alerts, setAlerts] = useState(mockAlerts);
+  const { data: alerts = [], isLoading, error } = useAlerts(tab === "all" ? {} : { status: tab as AlertStatus });
 
   const list = useMemo(() => alerts.filter((a) => (tab === "all" ? true : a.status === tab)), [alerts, tab]);
 
   const update = (id: string, status: "resolved" | "escalated") => {
-    setAlerts((arr) => arr.map((a) => (a.id === id ? { ...a, status } : a)));
+    // TODO: Implement API calls to resolve/escalate alerts
     toast.success(status === "resolved" ? "Alert resolved" : "Escalated to doctor");
   };
+
+  if (isLoading) {
+    return (
+      <AppLayout title="Alerts">
+        <PageHeader title="Care Alerts" subtitle="Loading alerts..." />
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-sm text-slate-500">Loading alerts...</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <AppLayout title="Alerts">
+        <PageHeader title="Care Alerts" subtitle="Error loading alerts" />
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <p className="text-sm text-destructive mb-2">Failed to load alerts</p>
+            <p className="text-xs text-slate-500">Please try refreshing the page</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Alerts">
@@ -40,9 +69,9 @@ export default function CaregiverAlerts() {
               key={a.id}
               alert={a}
               patientPath="/caregiver/patients"
-              onResolve={() => update(a.id, "resolved")}
-              onEscalate={() => update(a.id, "escalated")}
-              onContact={() => toast.success(`Calling ${a.patientName}…`)}
+              onResolve={() => update(a.id!, "resolved")}
+              onEscalate={() => update(a.id!, "escalated")}
+              onContact={() => toast.success("Calling patient…")}
             />
           ))}
         </div>

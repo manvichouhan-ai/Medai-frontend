@@ -11,6 +11,19 @@ export default defineConfig(({ mode }) => ({
     hmr: {
       overlay: false,
     },
+    // Allow ngrok host
+    allowedHosts: mode === "development" ? [
+      'latonya-unexplorable-amphitheatrically.ngrok-free.dev'
+    ] : [],
+    // Development proxy configuration for ngrok
+    proxy: mode === "development" ? {
+      '/api': {
+        target: 'https://latonya-unexplorable-amphitheatrically.ngrok-free.dev',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+    } : undefined,
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {

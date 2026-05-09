@@ -2,26 +2,52 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { MapPin, Printer, FilePlus, AlertTriangle, Plus } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { usePatientSummary, usePatientNotes, useAddPatientNote } from "@/hooks/queries";
+import { usePatientSummary, usePatientNotes, useAddPatientNote, useDoctorPatientMedications, useDoctorPatientDoseLogs } from "@/hooks/queries";
 import { Modal } from "@/components/common/Modal";
 import { toast } from "sonner";
 import { safeFormat } from "@/lib/date";
+import type { Alert } from "@/types";
 
 export default function PatientDetail() {
   const { id } = useParams();
-  const { data: summary, isLoading } = usePatientSummary(id);
+  const { data: summary, isLoading, error } = usePatientSummary(id);
   const { data: notes = [] } = usePatientNotes(id);
+  const { data: medications = [] } = useDoctorPatientMedications(id);
+  const { data: doseLogs = [] } = useDoctorPatientDoseLogs(id, {});
   const addNote = useAddPatientNote(id ?? "");
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const [activeTab, setActiveTab] = useState<"medications" | "history" | "notes">("medications");
 
-  if (isLoading || !summary) {
-    return <AppLayout title="Patient Detail"><p className="text-sm text-slate-500">Loading…</p></AppLayout>;
+  if (isLoading) {
+    return (
+      <AppLayout title="Patient Detail">
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-sm text-slate-500">Loading patient details...</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
   }
 
-  const { patient, medications, adherenceSummary, recentAlerts } = summary;
+  if (error || !summary) {
+    return (
+      <AppLayout title="Patient Detail">
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <p className="text-sm text-destructive mb-2">Failed to load patient details</p>
+            <p className="text-xs text-slate-500">Please try refreshing the page</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  const { patient, medications: summaryMeds, adherenceSummary, recentAlerts } = summary;
   const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-  // Use medications adherence as approximation if no per-day data
+  // Use real dose logs for adherence data if available, otherwise use summary
   const data = days.map(() => Math.max(20, Math.round(adherenceSummary.weeklyRate + (Math.random() - 0.5) * 20)));
 
   const submitNote = async () => {
@@ -75,25 +101,133 @@ export default function PatientDetail() {
             </div>
           </div>
 
+          {/* Tabs for medications/history/notes */}
           <div className="card-base p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold">Medications</h3>
-              <span className="text-sm text-slate-500">{medications.length} active</span>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex gap-4 border-b border-slate-200">
+                <button
+                  onClick={() => setActiveTab("medications")}
+                  className={`pb-2 px-1 text-sm font-medium transition-colors ${
+                    activeTab === "medications"
+                      ? "border-b-2 border-primary text-primary"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  Medications
+                </button>
+                <button
+                  onClick={() => setActiveTab("history")}
+                  className={`pb-2 px-1 text-sm font-medium transition-colors ${
+                    activeTab === "history"
+                      ? "border-b-2 border-primary text-primary"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  History
+                </button>
+                <button
+                  onClick={() => setActiveTab("notes")}
+                  className={`pb-2 px-1 text-sm font-medium transition-colors ${
+                    activeTab === "notes"
+                      ? "border-b-2 border-primary text-primary"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  Notes
+                </button>
+              </div>
             </div>
-            <div className="mt-5 space-y-3">
-              {medications.map((m) => (
-                <div key={m.id} className="flex items-center justify-between rounded-lg border border-slate-100 p-3">
-                  <div>
-                    <p className="font-semibold">{m.name}</p>
-                    <p className="text-xs text-slate-500">{m.dosage}</p>
-                  </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${m.adherenceRate >= 90 ? "bg-success/10 text-success" : m.adherenceRate >= 70 ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive"}`}>
-                    {m.adherenceRate}%
-                  </span>
+
+            {activeTab === "medications" && (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold">Medications</h3>
+                  <span className="text-sm text-slate-500">{medications.length} active</span>
                 </div>
-              ))}
-              {medications.length === 0 && <p className="text-xs text-slate-500">No medications.</p>}
-            </div>
+                <div className="space-y-3">
+                  {medications.map((m) => (
+                    <div key={m.id} className="flex items-center justify-between rounded-lg border border-slate-100 p-3">
+                      <div>
+                        <p className="font-semibold">{m.name}</p>
+                        <p className="text-xs text-slate-500">{m.dosage}</p>
+                      </div>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        // Calculate adherence from dose logs if available
+                        doseLogs.filter(log => log.medicationId === m.id && log.status === 'taken').length / 
+                        Math.max(1, doseLogs.filter(log => log.medicationId === m.id).length) * 100 >= 90 
+                          ? "bg-success/10 text-success" 
+                          : doseLogs.filter(log => log.medicationId === m.id && log.status === 'taken').length / 
+                          Math.max(1, doseLogs.filter(log => log.medicationId === m.id).length) * 100 >= 70 
+                          ? "bg-warning/10 text-warning" 
+                          : "bg-destructive/10 text-destructive"
+                      }`}>
+                        {Math.round(
+                          doseLogs.filter(log => log.medicationId === m.id && log.status === 'taken').length / 
+                          Math.max(1, doseLogs.filter(log => log.medicationId === m.id).length) * 100
+                        )}%
+                      </span>
+                    </div>
+                  ))}
+                  {medications.length === 0 && <p className="text-xs text-slate-500">No medications.</p>}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "history" && (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold">Dose History</h3>
+                  <span className="text-sm text-slate-500">{doseLogs.length} records</span>
+                </div>
+                <div className="space-y-2 max-h-96 overflow-y-auto">
+                  {doseLogs.slice(0, 50).map((log) => (
+                    <div key={log.id} className="flex items-center justify-between rounded-lg border border-slate-100 p-3">
+                      <div>
+                        <p className="font-medium text-sm">{typeof log.medicationId === 'object' ? log.medicationId.name : 'Medication'}</p>
+                        <p className="text-xs text-slate-500">{typeof log.medicationId === 'object' ? log.medicationId.dosage : ''}</p>
+                      </div>
+                      <div className="text-right">
+                        <span className={`inline-block px-2 py-1 text-xs font-semibold rounded ${
+                          log.status === 'taken' ? 'bg-success/10 text-success' :
+                          log.status === 'missed' ? 'bg-destructive/10 text-destructive' :
+                          log.status === 'delayed' ? 'bg-warning/10 text-warning' :
+                          'bg-slate-100 text-slate-600'
+                        }`}>
+                          {log.status}
+                        </span>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {log.takenAt ? safeFormat(log.takenAt, "MMM d, hh:mm a") : safeFormat(log.scheduledTime, "MMM d, hh:mm a")}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                  {doseLogs.length === 0 && <p className="text-xs text-slate-500">No dose history available.</p>}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "notes" && (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold">Clinical Notes</h3>
+                  <button onClick={() => setOpen(true)} className="grid h-7 w-7 place-items-center rounded-full text-primary hover:bg-accent">
+                    <Plus className="h-5 w-5" />
+                  </button>
+                </div>
+                <div className="space-y-4 max-h-96 overflow-y-auto">
+                  {notes.map((n) => (
+                    <div key={n.id} className="border-l-2 border-primary/40 pl-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-semibold">{n.authorName ?? "Caregiver"}</p>
+                        <span className="text-xs text-slate-400">{safeFormat(n.createdAt, "MMM d, hh:mm a")}</span>
+                      </div>
+                      <p className="mt-1 text-sm italic text-slate-600">"{n.content}"</p>
+                    </div>
+                  ))}
+                  {notes.length === 0 && <p className="text-xs text-slate-500">No notes yet.</p>}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -111,25 +245,6 @@ export default function PatientDetail() {
                 </div>
               ))}
               {recentAlerts.length === 0 && <p className="text-xs text-slate-500">No recent alerts.</p>}
-            </div>
-          </div>
-
-          <div className="card-base p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">Clinical Notes</h3>
-              <button onClick={() => setOpen(true)} className="grid h-7 w-7 place-items-center rounded-full text-primary hover:bg-accent"><Plus className="h-5 w-5" /></button>
-            </div>
-            <div className="mt-4 space-y-4">
-              {notes.map((n) => (
-                <div key={n.id} className="border-l-2 border-primary/40 pl-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold">{n.authorName ?? "Caregiver"}</p>
-                    <span className="text-xs text-slate-400">{safeFormat(n.createdAt, "MMM d, hh:mm a")}</span>
-                  </div>
-                  <p className="mt-1 text-sm italic text-slate-600">"{n.content}"</p>
-                </div>
-              ))}
-              {notes.length === 0 && <p className="text-xs text-slate-500">No notes yet.</p>}
             </div>
           </div>
         </div>

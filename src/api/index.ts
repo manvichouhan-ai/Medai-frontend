@@ -4,6 +4,7 @@ export * from "./doses";
 export * from "./adherence";
 export * from "./alerts";
 export * from "./caregiver";
+export * from "./doctor";
 export * from "./notifications";
 export * from "./ai";
 export * from "./reports";

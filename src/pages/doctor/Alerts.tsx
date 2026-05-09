@@ -2,17 +2,28 @@ import { useMemo, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader, FilterChip, EmptyState } from "@/features/shared/ui";
 import { AlertCard } from "@/features/alerts/components/AlertCard";
-import { mockAlerts } from "@/features/shared/mock/patients";
+import { useDoctorAlerts, useResolveAlert, useEscalateAlert } from "@/hooks/queries";
 import { BellOff } from "lucide-react";
 import { toast } from "sonner";
+import type { Alert } from "@/types";
 
 type Tab = "all" | "active" | "resolved";
 type Sev = "all" | "critical" | "high" | "medium" | "low";
 
+// Add missing properties to Alert for AlertCard compatibility
+function adaptAlertForCard(a: Alert): Alert {
+  return {
+    ...a,
+    title: a.title || a.type,
+  };
+}
+
 export default function DoctorAlerts() {
   const [tab, setTab] = useState<Tab>("active");
   const [sev, setSev] = useState<Sev>("all");
-  const [alerts, setAlerts] = useState(mockAlerts);
+  const { data: alerts = [], refetch } = useDoctorAlerts();
+  const resolveAlert = useResolveAlert();
+  const escalateAlert = useEscalateAlert();
 
   const list = useMemo(() => {
     return alerts.filter((a) => {
@@ -22,9 +33,19 @@ export default function DoctorAlerts() {
     });
   }, [alerts, tab, sev]);
 
-  const update = (id: string, status: "resolved" | "escalated") => {
-    setAlerts((arr) => arr.map((a) => (a.id === id ? { ...a, status } : a)));
-    toast.success(status === "resolved" ? "Alert resolved" : "Escalated to caregiver");
+  const update = async (id: string, status: "resolved" | "escalated") => {
+    try {
+      if (status === "resolved") {
+        await resolveAlert.mutateAsync({ id });
+        toast.success("Alert resolved");
+      } else {
+        await escalateAlert.mutateAsync({ id });
+        toast.success("Escalated to caregiver");
+      }
+      refetch();
+    } catch (error) {
+      toast.error("Failed to update alert");
+    }
   };
 
   return (
@@ -52,16 +73,19 @@ export default function DoctorAlerts() {
         <EmptyState icon={BellOff} title="No alerts" description="You're all caught up." />
       ) : (
         <div className="space-y-4">
-          {list.map((a) => (
-            <AlertCard
-              key={a.id}
-              alert={a}
-              patientPath="/doctor/patients"
-              onResolve={() => update(a.id, "resolved")}
-              onEscalate={() => update(a.id, "escalated")}
-              onContact={() => toast.success(`Reminder sent to ${a.patientName}`)}
-            />
-          ))}
+          {list.map((a) => {
+            const adaptedAlert = adaptAlertForCard(a);
+            return (
+              <AlertCard
+                key={a.id}
+                alert={adaptedAlert}
+                patientPath="/doctor/patients"
+                onResolve={() => update(a.id, "resolved")}
+                onEscalate={() => update(a.id, "escalated")}
+                onContact={() => toast.success("Reminder sent to patient")}
+              />
+            );
+          })}
         </div>
       )}
     </AppLayout>

@@ -1,18 +1,22 @@
+import { useMemo } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader, KpiCard, SectionCard } from "@/features/shared/ui";
 import { AdherenceChart } from "@/features/adherence/components/AdherenceChart";
 import { AdherenceBars } from "@/features/adherence/components/AdherenceBars";
-import { mockPatients, mockMonthlyAdherence, mockWeeklyAdherence, mockMedications } from "@/features/shared/mock/patients";
+import { useDoctorPatients, useAdherenceHistory } from "@/hooks/queries";
 import { Activity, AlertTriangle, BarChart3, Sparkles, Printer, Download } from "lucide-react";
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { toast } from "sonner";
 
 export default function DoctorReports() {
-  const total = mockPatients.length;
-  const high = mockPatients.filter((p) => p.riskLevel === "high").length;
-  const medium = mockPatients.filter((p) => p.riskLevel === "medium").length;
-  const low = mockPatients.filter((p) => p.riskLevel === "low").length;
-  const avg = Math.round(mockPatients.reduce((s, p) => s + p.adherenceRate, 0) / total);
+  const { data: patients = [] } = useDoctorPatients();
+  const { data: adherenceHistory } = useAdherenceHistory({ groupBy: "day" });
+
+  const total = patients.length;
+  const high = patients.filter((p) => (p.adherenceRate || 0) < 70).length;
+  const medium = patients.filter((p) => (p.adherenceRate || 0) >= 70 && (p.adherenceRate || 0) < 85).length;
+  const low = patients.filter((p) => (p.adherenceRate || 0) >= 85).length;
+  const avg = total > 0 ? Math.round(patients.reduce((s, p) => s + (p.adherenceRate || 0), 0) / total) : 0;
 
   const riskDist = [
     { name: "High", value: high, color: "hsl(var(--destructive))" },
@@ -20,7 +24,26 @@ export default function DoctorReports() {
     { name: "Low", value: low, color: "hsl(var(--success))" },
   ];
 
-  const topMeds = mockMedications.slice().sort((a, b) => a.adherenceRate - b.adherenceRate);
+  // Prepare chart data
+  const monthlyAdherence = useMemo(() => {
+    const history = Array.isArray(adherenceHistory) ? adherenceHistory : [];
+    return history.slice(-30).map((h, i) => ({
+      date: `D${i + 1}`,
+      rate: h.overallRate || 0,
+    }));
+  }, [adherenceHistory]);
+
+  const weeklyAdherence = useMemo(() => {
+    const history = Array.isArray(adherenceHistory) ? adherenceHistory : [];
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    return days.map((day, i) => ({
+      day,
+      rate: history.slice(-7)[i]?.overallRate || 80,
+    }));
+  }, [adherenceHistory]);
+
+  // Sort patients by adherence for medication effectiveness
+  const topMeds = patients.slice().sort((a, b) => (a.adherenceRate || 0) - (b.adherenceRate || 0));
 
   return (
     <AppLayout title="Reports">
@@ -48,7 +71,7 @@ export default function DoctorReports() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard title="Monthly Trend" className="lg:col-span-2">
-          <AdherenceChart data={mockMonthlyAdherence} xKey="date" />
+          <AdherenceChart data={monthlyAdherence} xKey="date" />
         </SectionCard>
         <SectionCard title="Risk Distribution">
           <div className="h-64">
@@ -69,25 +92,25 @@ export default function DoctorReports() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <SectionCard title="Weekly Adherence">
-          <AdherenceBars data={mockWeeklyAdherence} />
+          <AdherenceBars data={weeklyAdherence} />
         </SectionCard>
 
-        <SectionCard title="Medication Effectiveness (lowest adherence)">
+        <SectionCard title="Patient Adherence (lowest first)">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wider text-slate-400">
-                <th className="py-2">Medication</th>
-                <th className="py-2">Dosage</th>
+                <th className="py-2">Patient</th>
+                <th className="py-2">Email</th>
                 <th className="py-2 text-right">Adherence</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {topMeds.map((m) => (
-                <tr key={m.id}>
-                  <td className="py-2.5 font-medium text-slate-900">{m.name}</td>
-                  <td className="py-2.5 text-slate-500">{m.dosage}</td>
-                  <td className={`py-2.5 text-right font-bold ${m.adherenceRate >= 85 ? "text-success" : m.adherenceRate >= 70 ? "text-warning" : "text-destructive"}`}>
-                    {m.adherenceRate}%
+              {topMeds.map((p) => (
+                <tr key={p.id}>
+                  <td className="py-2.5 font-medium text-slate-900">{p.fullName}</td>
+                  <td className="py-2.5 text-slate-500">{p.email || "—"}</td>
+                  <td className={`py-2.5 text-right font-bold ${(p.adherenceRate || 0) >= 85 ? "text-success" : (p.adherenceRate || 0) >= 70 ? "text-warning" : "text-destructive"}`}>
+                    {p.adherenceRate || 0}%
                   </td>
                 </tr>
               ))}

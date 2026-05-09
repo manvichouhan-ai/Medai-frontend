@@ -1,25 +1,25 @@
 import { AlertTriangle, Pill, TrendingDown, Activity, Heart, MessageCircle, ChevronRight, Sparkles } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
-import type { MockAlert } from "@/features/shared/mock/patients";
+import type { Alert } from "@/types";
 import { severityStyles } from "./SeverityIndicator";
 
-const TYPE_ICON: Record<MockAlert["type"], any> = {
+const TYPE_ICON: Record<Alert["type"], any> = {
   missed_dose: Pill,
-  adherence_decline: TrendingDown,
   high_risk: Activity,
-  medication_conflict: AlertTriangle,
-  emergency: Heart,
-  doctor_message: MessageCircle,
+  delay: MessageCircle,
+  anomaly: MessageCircle,
+  medication_refill: AlertTriangle,
+  low_adherence: TrendingDown,
 };
 
-const TYPE_LABEL: Record<MockAlert["type"], string> = {
+const TYPE_LABEL: Record<Alert["type"], string> = {
   missed_dose: "Missed Dose",
-  adherence_decline: "Adherence Decline",
   high_risk: "High Risk",
-  medication_conflict: "Medication Conflict",
-  emergency: "Emergency",
-  doctor_message: "Doctor Message",
+  delay: "Delayed Dose",
+  anomaly: "Anomaly",
+  medication_refill: "Medication Refill",
+  low_adherence: "Low Adherence",
 };
 
 export function AlertCard({
@@ -29,7 +29,7 @@ export function AlertCard({
   onEscalate,
   onContact,
 }: {
-  alert: MockAlert;
+  alert: Alert;
   patientPath: string;
   onResolve?: () => void;
   onEscalate?: () => void;
@@ -59,20 +59,17 @@ export function AlertCard({
             </span>
           </div>
           <Link to={`${patientPath}/${alert.patientId}`} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-            {alert.patientName} <ChevronRight className="h-3.5 w-3.5" />
+            Patient <ChevronRight className="h-3.5 w-3.5" />
           </Link>
-          <h4 className="mt-1 text-base font-bold text-slate-900">{alert.title}</h4>
+          <h4 className="mt-1 text-base font-bold text-slate-900">{alert.title || alert.type}</h4>
           <p className="mt-1 text-sm text-slate-600">{alert.message}</p>
 
-          {alert.aiExplanation && (
+          {alert.message && (
             <div className="mt-3 flex gap-2 rounded-lg bg-accent/40 p-3 text-xs text-primary">
               <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <div>
-                <p className="font-semibold">AI insight</p>
-                <p className="mt-0.5 text-primary/90">{alert.aiExplanation}</p>
-                {alert.recommendedAction && (
-                  <p className="mt-1 font-medium">→ {alert.recommendedAction}</p>
-                )}
+                <p className="font-semibold">Alert details</p>
+                <p className="mt-0.5 text-primary/90">{alert.message}</p>
               </div>
             </div>
           )}

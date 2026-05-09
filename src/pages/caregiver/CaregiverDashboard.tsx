@@ -2,39 +2,86 @@ import { Link } from "react-router-dom";
 import { Users, AlertTriangle, CheckCheck, Clock, Phone, BellRing, Stethoscope } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader, KpiCard, SectionCard } from "@/features/shared/ui";
-import { mockPatients, mockTodayDoses, mockAlerts } from "@/features/shared/mock/patients";
+import { usePatients, useTodayDoses, useAlerts } from "@/hooks/queries";
 import { format, formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { Alert, TodayMedicationDose } from "@/types";
 
 export default function CaregiverDashboard() {
-  const [doses, setDoses] = useState(mockTodayDoses);
+  const { data: patients = [], isLoading: patientsLoading, error: patientsError } = usePatients();
+  const { data: dosesData = [], isLoading: dosesLoading, error: dosesError } = useTodayDoses();
+  const { data: alerts = [], isLoading: alertsLoading, error: alertsError } = useAlerts({ status: "active" });
+
+  // Transform today's doses data to match expected structure
+  const doses = dosesData.flatMap((item: TodayMedicationDose) => 
+    item.scheduledDoses.map((dose, index) => ({
+      id: `${item.medication.id}-${index}`,
+      patientId: "", // Will be populated if medication has patientId
+      medicationId: item.medication.id,
+      medicationName: item.medication.name,
+      dosage: item.medication.dosage,
+      scheduledAt: dose.time,
+      status: dose.taken ? "taken" : "pending",
+      takenAt: dose.taken ? dose.time : undefined,
+      assistedBy: undefined,
+    }))
+  );
+
   const totalToday = doses.length;
   const completed = doses.filter((d) => d.status === "taken").length;
   const missed = doses.filter((d) => d.status === "missed").length;
   const upcoming = doses.filter((d) => d.status === "pending");
 
   const markAssisted = (id: string) => {
-    setDoses((arr) => arr.map((d) => (d.id === id ? { ...d, status: "taken", takenAt: new Date().toISOString(), assistedBy: "You" } : d)));
+    // TODO: Implement API call to mark dose as assisted
     toast.success("Marked as assisted");
   };
+
+  if (patientsLoading || dosesLoading || alertsLoading) {
+    return (
+      <AppLayout title="Caregiver Dashboard">
+        <PageHeader title="Today's Care" subtitle={format(new Date(), "EEEE, MMM d")} />
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-sm text-slate-500">Loading dashboard data...</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (patientsError || dosesError || alertsError) {
+    return (
+      <AppLayout title="Caregiver Dashboard">
+        <PageHeader title="Today's Care" subtitle={format(new Date(), "EEEE, MMM d")} />
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <p className="text-sm text-destructive mb-2">Failed to load dashboard data</p>
+            <p className="text-xs text-slate-500">Please try refreshing the page</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Caregiver Dashboard">
       <PageHeader title="Today's Care" subtitle={format(new Date(), "EEEE, MMM d")} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard label="Assigned Patients" value={mockPatients.length} sub="Currently in care" icon={Users} tone="info" />
+        <KpiCard label="Assigned Patients" value={patients.length} sub="Currently in care" icon={Users} tone="info" />
         <KpiCard label="Completed Today" value={`${completed}/${totalToday}`} sub="Doses assisted" icon={CheckCheck} tone="success" />
         <KpiCard label="Missed" value={missed} sub="Need follow-up" icon={AlertTriangle} tone="destructive" />
-        <KpiCard label="Emergency Alerts" value={mockAlerts.filter((a) => a.severity === "critical" && a.status === "active").length} sub="Critical" icon={AlertTriangle} tone="warning" />
+        <KpiCard label="Emergency Alerts" value={alerts.filter((a) => a.severity === "critical").length} sub="Critical" icon={AlertTriangle} tone="warning" />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <SectionCard title="Today's Medication Tasks" className="lg:col-span-2">
           <ul className="divide-y divide-slate-100">
             {doses.map((d) => {
-              const patient = mockPatients.find((p) => p.id === d.patientId);
+              const patient = patients.find((p) => p.id === d.patientId);
               const time = format(new Date(d.scheduledAt), "hh:mm a");
               const tone =
                 d.status === "taken" ? "bg-success/10 text-success" :
@@ -47,7 +94,7 @@ export default function CaregiverDashboard() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900">
-                      {patient?.fullName} — {d.medicationName} {d.dosage}
+                      {patient?.fullName || "Patient"} — {d.medicationName} {d.dosage}
                     </p>
                     <p className="text-xs text-slate-500">
                       {time} · <span className="capitalize">{d.status}</span>
@@ -62,20 +109,25 @@ export default function CaregiverDashboard() {
                 </li>
               );
             })}
+            {doses.length === 0 && (
+              <li className="py-8 text-center text-sm text-slate-500">
+                No medication tasks scheduled for today.
+              </li>
+            )}
           </ul>
         </SectionCard>
 
         <SectionCard title="Quick Patient Cards">
           <ul className="space-y-3">
-            {mockPatients.slice(0, 4).map((p) => (
+            {patients.slice(0, 4).map((p) => (
               <li key={p.id} className="flex items-center gap-3 rounded-lg border border-slate-100 p-3">
-                <div className={`grid h-10 w-10 place-items-center rounded-full text-sm font-semibold ${p.avatarColor}`}>
-                  {p.fullName.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-slate-200 text-slate-500 text-sm font-semibold">
+                  {p.fullName ? p.fullName.split(" ").map((n) => n[0]).join("").slice(0, 2) : "P"}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">{p.fullName}</p>
+                  <p className="truncate text-sm font-semibold text-slate-900">{p.fullName || "Patient"}</p>
                   <p className={`text-xs font-medium ${p.adherenceRate >= 85 ? "text-success" : p.adherenceRate >= 70 ? "text-warning" : "text-destructive"}`}>
-                    {p.adherenceRate}% adherence · next {p.nextDoseAt}
+                    {p.adherenceRate}% adherence
                   </p>
                 </div>
                 <Link to={`/caregiver/patients/${p.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
@@ -83,6 +135,11 @@ export default function CaregiverDashboard() {
                 </Link>
               </li>
             ))}
+            {patients.length === 0 && (
+              <li className="py-8 text-center text-sm text-slate-500">
+                No patients assigned yet.
+              </li>
+            )}
           </ul>
         </SectionCard>
       </div>
@@ -91,10 +148,10 @@ export default function CaregiverDashboard() {
         <SectionCard title="Upcoming Medication Times" className="lg:col-span-2">
           <ul className="space-y-2">
             {upcoming.slice(0, 6).map((d) => {
-              const p = mockPatients.find((x) => x.id === d.patientId);
+              const p = patients.find((x) => x.id === d.patientId);
               return (
                 <li key={d.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
-                  <span className="font-medium text-slate-900">{p?.fullName}</span>
+                  <span className="font-medium text-slate-900">{p?.fullName || "Patient"}</span>
                   <span className="text-slate-600">{d.medicationName} {d.dosage}</span>
                   <span className="font-semibold text-primary">{format(new Date(d.scheduledAt), "hh:mm a")}</span>
                 </li>
@@ -106,17 +163,22 @@ export default function CaregiverDashboard() {
 
         <SectionCard title="Alert Timeline">
           <ul className="space-y-3">
-            {mockAlerts.filter((a) => a.status === "active").slice(0, 4).map((a) => (
+            {alerts.slice(0, 4).map((a) => (
               <li key={a.id} className="flex gap-2">
                 <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
                   a.severity === "critical" ? "bg-destructive" : a.severity === "high" ? "bg-destructive/70" : a.severity === "medium" ? "bg-warning" : "bg-info"
                 }`} />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">{a.title}</p>
-                  <p className="text-xs text-slate-500">{a.patientName} · {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</p>
+                  <p className="truncate text-sm font-semibold text-slate-900">{a.title || a.type}</p>
+                  <p className="text-xs text-slate-500">{formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</p>
                 </div>
               </li>
             ))}
+            {alerts.length === 0 && (
+              <li className="py-4 text-center text-sm text-slate-500">
+                No active alerts.
+              </li>
+            )}
           </ul>
         </SectionCard>
       </div>

@@ -3,15 +3,19 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { StatCard } from "@/components/patient/StatCard";
 import { AIInsightCard } from "@/components/patient/AIInsightCard";
 import { MedicationCard } from "@/components/patient/MedicationCard";
-import { useMedications, useTodayDoses, useAdherenceSummary, useDoseLogs } from "@/hooks/queries";
+import { RiskPredictionCard } from "@/features/ai/components/RiskPredictionCard";
+import { useMedications, useTodayDoses, useAdherenceSummary, useDoseLogs, useRisk } from "@/hooks/queries";
 import { Link } from "react-router-dom";
 import { calcStreak } from "@/utils/adherence";
+import { useAuth } from "@/context/AuthContext";
 
 export default function PatientDashboard() {
+  const { user } = useAuth();
   const { data: meds } = useMedications();
   const { data: today } = useTodayDoses();
   const { data: summary } = useAdherenceSummary("week");
   const { data: logs } = useDoseLogs();
+  const { data: riskData, isLoading: isLoadingRisk, error: riskError } = useRisk((user as any)?._id ?? user?.id);
 
   const medications = Array.isArray(meds) ? meds : [];
   const doseLogs = Array.isArray(logs) ? logs : [];
@@ -97,6 +101,13 @@ export default function PatientDashboard() {
         </div>
 
         <div className="space-y-6">
+          <RiskPredictionCard 
+            prediction={riskData ?? null}
+            patientName={user?.fullName || "Patient"}
+            isLoading={isLoadingRisk}
+            error={riskError}
+          />
+
           <div className="card-base p-6">
             <h3 className="text-lg font-bold text-slate-900">Today's Timeline</h3>
             <div className="mt-5 space-y-5">

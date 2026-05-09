@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, AlertTriangle, Pill, Lock, Sparkles, Pencil, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { safeFormat } from "@/lib/date";
 import { AppLayout } from "@/components/layout/AppLayout";
-import api from "@/lib/api";
-import { useTakeDose, useSkipDose, useAdherenceSummary } from "@/hooks/queries";
+import { useTakeDose, useSkipDose, useAdherenceSummary, useTodayDoses } from "@/hooks/queries";
 import { Modal } from "@/components/common/Modal";
 import { toast } from "sonner";
 
@@ -30,14 +28,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export default function Today() {
-  const { data: doses = [], refetch } = useQuery<TodayDose[]>({
-    queryKey: ["medications", "today"],
-    queryFn: async () => {
-      const res = await api.get<any>("/medications/today");
-      return res.data?.doses ?? res.data?.data?.doses ?? [];
-    },
-  });
-
+  const { data: doses = [], refetch } = useTodayDoses();
   const { data: summary } = useAdherenceSummary("week");
   const take = useTakeDose();
   const skip = useSkipDose();

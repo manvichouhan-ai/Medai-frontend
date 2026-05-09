@@ -5,25 +5,40 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader, KpiCard, SectionCard } from "@/features/shared/ui";
 import { AdherenceChart } from "@/features/adherence/components/AdherenceChart";
 import { RiskPredictionCard } from "@/features/ai/components/RiskPredictionCard";
-import { mockPatients, mockAlerts, mockPredictions, mockInterventions, mockMonthlyAdherence } from "@/features/shared/mock/patients";
+import { useDoctorPatients, useDoctorAlerts, useRisk, useInsights, useAdherenceHistory } from "@/hooks/queries";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 
 export default function DoctorDashboard() {
   const [q, setQ] = useState("");
-  const total = mockPatients.length;
-  const highRisk = mockPatients.filter((p) => p.riskLevel === "high").length;
-  const activeAlerts = mockAlerts.filter((a) => a.status === "active").length;
-  const avgAdherence = Math.round(mockPatients.reduce((s, p) => s + p.adherenceRate, 0) / total);
+  const { data: patients = [], isLoading: patientsLoading } = useDoctorPatients();
+  const { data: alerts = [] } = useDoctorAlerts({ status: "active" });
+  const { data: adherenceHistory } = useAdherenceHistory({ groupBy: "day" });
+
+  // Calculate metrics from real data
+  const total = patients.length;
+  const highRisk = patients.filter((p) => p.adherenceRate < 70).length;
+  const activeAlerts = alerts.filter((a) => a.status === "active").length;
+  const avgAdherence = total > 0 ? Math.round(patients.reduce((s, p) => s + (p.adherenceRate || 0), 0) / total) : 0;
 
   const filtered = useMemo(
-    () => mockPatients.filter((p) => p.fullName.toLowerCase().includes(q.toLowerCase())),
-    [q]
+    () => patients.filter((p) => p.fullName.toLowerCase().includes(q.toLowerCase())),
+    [patients, q]
   );
 
-  const topPredictions = [...mockPredictions]
-    .sort((a, b) => b.riskScore - a.riskScore)
+  // Get risk scores for top 2 patients
+  const topRiskPatients = [...patients]
+    .sort((a, b) => (a.adherenceRate || 0) - (b.adherenceRate || 0))
     .slice(0, 2);
+
+  // Prepare adherence chart data
+  const monthlyAdherence = useMemo(() => {
+    const history = Array.isArray(adherenceHistory) ? adherenceHistory : [];
+    return history.slice(-30).map((h, i) => ({
+      date: `D${i + 1}`,
+      rate: h.overallRate || 0,
+    }));
+  }, [adherenceHistory]);
 
   return (
     <AppLayout title="Doctor Dashboard">
@@ -39,14 +54,26 @@ export default function DoctorDashboard() {
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <SectionCard title="30-Day Adherence Trend" action={<span className="text-xs text-slate-500">Panel-wide</span>}>
-            <AdherenceChart data={mockMonthlyAdherence} xKey="date" />
+            <AdherenceChart data={monthlyAdherence} xKey="date" />
           </SectionCard>
         </div>
         <div className="space-y-4">
-          {topPredictions.map((p) => {
-            const patient = mockPatients.find((x) => x.id === p.patientId)!;
-            return <RiskPredictionCard key={p.patientId} prediction={p} patientName={patient.fullName} />;
-          })}
+          {topRiskPatients.map((p) => (
+            <RiskPredictionCard
+              key={p.id}
+              prediction={{
+                patientId: p.id,
+                riskScore: 100 - (p.adherenceRate || 0),
+                riskLevel: p.adherenceRate < 70 ? "high" : p.adherenceRate < 85 ? "medium" : "low",
+                confidence: 0.8,
+                factors: [],
+                insight: `${p.adherenceRate}% adherence rate`,
+                recommendation: p.adherenceRate < 70 ? "Immediate intervention recommended" : "Continue monitoring",
+                predictedRate7d: p.adherenceRate || 0,
+              }}
+              patientName={p.fullName}
+            />
+          ))}
         </div>
       </div>
 
@@ -62,26 +89,29 @@ export default function DoctorDashboard() {
             />
           </div>
           <ul className="mt-3 max-h-72 space-y-1 overflow-auto">
-            {filtered.slice(0, 6).map((p) => (
-              <li key={p.id}>
-                <Link
-                  to={`/doctor/patients/${p.id}`}
-                  className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm hover:bg-slate-50"
-                >
-                  <span className="truncate font-medium text-slate-900">{p.fullName}</span>
-                  <span className={`text-xs font-bold ${
-                    p.riskLevel === "high" ? "text-destructive" : p.riskLevel === "medium" ? "text-warning" : "text-success"
-                  }`}>{p.adherenceRate}%</span>
-                </Link>
-              </li>
-            ))}
+            {filtered.slice(0, 6).map((p) => {
+              const riskLevel = (p.adherenceRate || 0) < 70 ? "high" : (p.adherenceRate || 0) < 85 ? "medium" : "low";
+              return (
+                <li key={p.id}>
+                  <Link
+                    to={`/doctor/patients/${p.id}`}
+                    className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm hover:bg-slate-50"
+                  >
+                    <span className="truncate font-medium text-slate-900">{p.fullName}</span>
+                    <span className={`text-xs font-bold ${
+                      riskLevel === "high" ? "text-destructive" : riskLevel === "medium" ? "text-warning" : "text-success"
+                    }`}>{p.adherenceRate}%</span>
+                  </Link>
+                </li>
+              );
+            })}
             {filtered.length === 0 && <li className="px-2 py-3 text-sm text-slate-500">No matches</li>}
           </ul>
         </SectionCard>
 
         <SectionCard title="Alert Feed" className="lg:col-span-1">
           <ul className="space-y-3">
-            {mockAlerts.filter((a) => a.status === "active").slice(0, 4).map((a) => (
+            {alerts.slice(0, 4).map((a) => (
               <li key={a.id} className="flex gap-3">
                 <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
                   a.severity === "critical" || a.severity === "high"
@@ -91,30 +121,19 @@ export default function DoctorDashboard() {
                     : "bg-info"
                 }`} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">{a.title}</p>
-                  <p className="truncate text-xs text-slate-500">{a.patientName} · {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</p>
+                  <p className="truncate text-sm font-semibold text-slate-900">{a.title ?? a.type}</p>
+                  <p className="truncate text-xs text-slate-500">{formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</p>
                 </div>
                 <Link to="/doctor/alerts" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><Eye className="h-4 w-4" /></Link>
               </li>
             ))}
+            {alerts.length === 0 && <li className="px-2 py-3 text-sm text-slate-500">No active alerts</li>}
           </ul>
         </SectionCard>
 
         <SectionCard title="Recent Interventions" className="lg:col-span-1">
           <ul className="space-y-3">
-            {mockInterventions.slice(0, 5).map((i) => (
-              <li key={i.id} className="flex gap-3">
-                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">
-                  <Stethoscope className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">{i.detail}</p>
-                  <p className="truncate text-xs text-slate-500">
-                    {i.patientName} · {formatDistanceToNow(new Date(i.at), { addSuffix: true })} · by {i.by}
-                  </p>
-                </div>
-              </li>
-            ))}
+            <li className="text-sm text-slate-500">Intervention history will be available after backend implementation</li>
           </ul>
         </SectionCard>
       </div>

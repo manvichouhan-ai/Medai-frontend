@@ -44,6 +44,7 @@ export interface Medication {
   type?: "Prescription" | "Supplement" | "OTC";
   tag?: string;
   daysLeft?: number;
+  adherenceRate?: number;
 }
 
 export type DoseStatus = "pending" | "taken" | "missed" | "delayed" | "skipped";
@@ -212,4 +213,18 @@ export interface AIInsightsResponse {
   }[];
   predictions: { type: string; period: string; predictedRate: number; confidence: number }[];
   generatedAt: string;
+}
+
+export interface Intervention {
+  id: string;
+  _id?: string;
+  patientId: string;
+  type: "reminder_sent" | "caregiver_notified" | "schedule_adjusted" | "note_added" | "medication_changed" | "escalation";
+  detail: string;
+  notes?: string;
+  createdBy?: string;
+  createdByName?: string;
+  createdByRole?: string;
+  createdAt: string;
+  updatedAt?: string;
 }

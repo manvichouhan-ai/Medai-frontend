@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdherenceApi } from "@/api/adherence";
 import { AdminApi } from "@/api/admin";
 import { AiApi } from "@/api/ai";
-import { AlertsApi } from "@/api/alerts";
+import { AlertsApi, type AlertListParams } from "@/api/alerts";
 import { CaregiverApi } from "@/api/caregiver";
+import { DoctorApi } from "@/api/doctor";
 import { DosesApi } from "@/api/doses";
 import { MedicationsApi, type MedicationCreateInput } from "@/api/medications";
 import { ReportsApi } from "@/api/reports";
@@ -25,6 +26,14 @@ export const qk = {
   risk: (id: string) => ["ai", "risk", id] as const,
   insights: (id: string) => ["ai", "insights", id] as const,
   report: (id: string, p?: any) => ["reports", "patient", id, p] as const,
+  // Doctor-specific query keys
+  doctorPatients: ["doctor", "patients"] as const,
+  doctorPatient: (id: string) => ["doctor", "patients", id] as const,
+  doctorPatientMeds: (id: string) => ["doctor", "patients", id, "medications"] as const,
+  doctorPatientDoses: (id: string, params?: any) => ["doctor", "patients", id, "doses", params] as const,
+  doctorAlerts: (params?: any) => ["doctor", "alerts", params] as const,
+  doctorPatientAdherence: (id: string, params?: any) => ["doctor", "patients", id, "adherence", params] as const,
+  doctorInterventions: (id: string) => ["doctor", "patients", id, "interventions"] as const,
 };
 
 // ---------- Medications ----------
@@ -35,6 +44,7 @@ export const useMedications = () =>
       const res = await MedicationsApi.list();
       return (res as any)?.medications ?? res ?? [];
     },
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
 export const useMedication = (id: string | undefined) =>
@@ -52,8 +62,12 @@ export const useTodayDoses = () =>
     queryKey: qk.today,
     queryFn: async () => {
       const res = await MedicationsApi.today();
-      return (res as any)?.doses ?? res ?? [];
+      const d = res as any;
+      const arr = Array.isArray(d) ? d : Array.isArray(d?.doses) ? d.doses : Array.isArray(d?.data) ? d.data : [];
+      return arr;
     },
+    staleTime: 30 * 1000, // 30 seconds - high frequency
+    refetchInterval: 30 * 1000, // Auto-refetch every 30 seconds
   });
 
 export function useCreateMedication() {
@@ -113,14 +127,27 @@ export function useSkipDose() {
 
 // ---------- Adherence ----------
 export const useAdherenceSummary = (period: "week" | "month" | "quarter" | "year" = "month") =>
-  useQuery({ queryKey: qk.adherenceSummary(period), queryFn: () => AdherenceApi.summary(period) });
+  useQuery({
+    queryKey: qk.adherenceSummary(period),
+    queryFn: () => AdherenceApi.summary(period),
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
 
 export const useAdherenceHistory = (params?: Parameters<typeof AdherenceApi.history>[0]) =>
-  useQuery({ queryKey: qk.adherenceHistory(params), queryFn: () => AdherenceApi.history(params) });
+  useQuery({
+    queryKey: qk.adherenceHistory(params),
+    queryFn: () => AdherenceApi.history(params),
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
 
 // ---------- Alerts ----------
-export const useAlerts = (params?: { status?: AlertStatus }) =>
-  useQuery({ queryKey: qk.alerts(params), queryFn: () => AlertsApi.list(params) });
+export const useAlerts = (params?: AlertListParams) =>
+  useQuery({
+    queryKey: qk.alerts(params),
+    queryFn: () => AlertsApi.list(params),
+    staleTime: 60 * 1000, // 1 minute
+    refetchInterval: 60 * 1000, // Auto-refetch every minute
+  });
 
 export function useAcknowledgeAlert() {
   const qc = useQueryClient();
@@ -130,9 +157,29 @@ export function useAcknowledgeAlert() {
   });
 }
 
+export function useMarkAsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => AlertsApi.markAsRead(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts"] }),
+  });
+}
+
+export function useMarkAllAsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (params?: { patientId?: string }) => AlertsApi.markAllAsRead(params),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts"] }),
+  });
+}
+
 // ---------- Caregiver ----------
 export const usePatients = () =>
-  useQuery({ queryKey: qk.patients, queryFn: CaregiverApi.patients });
+  useQuery({
+    queryKey: qk.patients,
+    queryFn: CaregiverApi.patients,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
 
 export const usePatientSummary = (id: string | undefined) =>
   useQuery({
@@ -158,14 +205,29 @@ export function useAddPatientNote(patientId: string) {
 
 // ---------- Admin ----------
 export const useAdminMetrics = () =>
-  useQuery({ queryKey: qk.metrics, queryFn: AdminApi.metrics });
+  useQuery({
+    queryKey: qk.metrics,
+    queryFn: AdminApi.metrics,
+    staleTime: 2 * 60 * 1000, // 2 minutes
+    refetchInterval: 2 * 60 * 1000, // Auto-refetch every 2 minutes
+  });
 
 // ---------- AI ----------
 export const useRisk = (patientId: string | undefined) =>
-  useQuery({ queryKey: qk.risk(patientId ?? ""), queryFn: () => AiApi.risk(patientId!), enabled: !!patientId });
+  useQuery({
+    queryKey: qk.risk(patientId ?? ""),
+    queryFn: () => AiApi.risk(patientId!),
+    enabled: !!patientId,
+    staleTime: 10 * 60 * 1000, // 10 minutes
+  });
 
 export const useInsights = (patientId: string | undefined) =>
-  useQuery({ queryKey: qk.insights(patientId ?? ""), queryFn: () => AiApi.insights(patientId!), enabled: !!patientId });
+  useQuery({
+    queryKey: qk.insights(patientId ?? ""),
+    queryFn: () => AiApi.insights(patientId!),
+    enabled: !!patientId,
+    staleTime: 10 * 60 * 1000, // 10 minutes
+  });
 
 // ---------- Reports ----------
 export const usePatientReport = (
@@ -177,3 +239,88 @@ export const usePatientReport = (
     queryFn: () => ReportsApi.patient(id!, params),
     enabled: !!id,
   });
+
+// ---------- Doctor ----------
+export const useDoctorPatients = () =>
+  useQuery({
+    queryKey: qk.doctorPatients,
+    queryFn: DoctorApi.patients,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
+export const useDoctorPatient = (id: string | undefined) =>
+  useQuery({
+    queryKey: qk.doctorPatient(id ?? ""),
+    queryFn: () => DoctorApi.patientDetail(id!),
+    enabled: !!id,
+  });
+
+export const useDoctorPatientMedications = (patientId: string | undefined) =>
+  useQuery({
+    queryKey: qk.doctorPatientMeds(patientId ?? ""),
+    queryFn: () => DoctorApi.patientMedications(patientId!),
+    enabled: !!patientId,
+  });
+
+export const useDoctorPatientDoseLogs = (patientId: string | undefined, params?: Parameters<typeof DoctorApi.patientDoseLogs>[1]) =>
+  useQuery({
+    queryKey: qk.doctorPatientDoses(patientId ?? "", params),
+    queryFn: () => DoctorApi.patientDoseLogs(patientId!, params),
+    enabled: !!patientId,
+  });
+
+export const useDoctorAlerts = (params?: Parameters<typeof DoctorApi.alerts>[0]) =>
+  useQuery({
+    queryKey: qk.doctorAlerts(params),
+    queryFn: () => DoctorApi.alerts(params),
+    staleTime: 60 * 1000, // 1 minute
+    refetchInterval: 60 * 1000, // Auto-refetch every minute
+  });
+
+export const useDoctorPatientAdherence = (patientId: string | undefined, params?: Parameters<typeof DoctorApi.adherenceHistory>[1]) =>
+  useQuery({
+    queryKey: qk.doctorPatientAdherence(patientId ?? "", params),
+    queryFn: () => DoctorApi.adherenceHistory(patientId!, params),
+    enabled: !!patientId,
+  });
+
+export const useDoctorInterventions = (patientId: string | undefined) =>
+  useQuery({
+    queryKey: qk.doctorInterventions(patientId ?? ""),
+    queryFn: () => DoctorApi.interventions(patientId!),
+    enabled: !!patientId,
+  });
+
+export function useCreateIntervention() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ patientId, data }: { patientId: string; data: { type: string; detail: string; notes?: string } }) =>
+      DoctorApi.createIntervention(patientId, data),
+    onSuccess: (_, { patientId }) => {
+      qc.invalidateQueries({ queryKey: ["doctor", "interventions"] });
+      qc.invalidateQueries({ queryKey: qk.doctorInterventions(patientId) });
+    },
+  });
+}
+
+export function useResolveAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes?: string }) => DoctorApi.resolveAlert(id, notes),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["doctor", "alerts"] });
+      qc.invalidateQueries({ queryKey: ["alerts"] });
+    },
+  });
+}
+
+export function useEscalateAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes?: string }) => DoctorApi.escalateAlert(id, notes),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["doctor", "alerts"] });
+      qc.invalidateQueries({ queryKey: ["alerts"] });
+    },
+  });
+}
