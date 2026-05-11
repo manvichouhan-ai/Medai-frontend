@@ -71,7 +71,7 @@ export default function DoctorReport() {
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={4} className="px-6 py-6 text-center text-slate-500">Loading…</td></tr>
+              <SkeletonTableRows rows={6} cols={4} />
             ) : rows.length === 0 ? (
               <tr><td colSpan={4} className="px-6 py-6 text-center text-slate-500">No patients.</td></tr>
             ) : (
