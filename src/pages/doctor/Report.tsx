@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { usePatients } from "@/hooks/queries";
 import { ReportsApi } from "@/api/reports";
 import { toast } from "sonner";
+import { SkeletonTableRows } from "@/components/common/Skeletons";
 
 function risk(rate: number): "low" | "medium" | "high" {
   if (rate >= 90) return "low";
