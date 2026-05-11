@@ -8,13 +8,14 @@ import { useMedications, useTodayDoses, useAdherenceSummary, useDoseLogs, useRis
 import { Link } from "react-router-dom";
 import { calcStreak } from "@/utils/adherence";
 import { useAuth } from "@/context/AuthContext";
+import { SkeletonStatCard, SkeletonCard, SkeletonRow } from "@/components/common/Skeletons";
 
 export default function PatientDashboard() {
   const { user } = useAuth();
   const userId = (user as any)?._id ?? user?.id;
-  const { data: meds } = useMedications(userId);
-  const { data: today } = useTodayDoses(userId);
-  const { data: summary } = useAdherenceSummary("week");
+  const { data: meds, isLoading: medsLoading } = useMedications(userId);
+  const { data: today, isLoading: todayLoading } = useTodayDoses(userId);
+  const { data: summary, isLoading: summaryLoading } = useAdherenceSummary("week");
   const { data: logs } = useDoseLogs();
   const { data: riskData, isLoading: isLoadingRisk, error: riskError } = useRisk(userId);
 
@@ -40,10 +41,15 @@ export default function PatientDashboard() {
 
   const streak = calcStreak(doseLogs);
   const missedToday = todayFlat.filter((d: any) => d.status === "missed").length;
+  const statsLoading = todayLoading || summaryLoading;
 
   return (
     <AppLayout title="Overview">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {statsLoading ? (
+        [0,1,2,3].map(i => <SkeletonStatCard key={i} />)
+      ) : (
+        <>
         <StatCard
           label="Adherence Score"
           value={`${adherenceRate}%`}
@@ -77,6 +83,8 @@ export default function PatientDashboard() {
           iconColor="text-destructive"
           subline={missedToday ? <span className="text-destructive">Action needed</span> : "All on track"}
         />
+        </>
+      )}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -94,9 +102,11 @@ export default function PatientDashboard() {
               </Link>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {medications.slice(0, 2).map((m) => (
-                <MedicationCard key={(m as any)._id ?? m.id} med={m} />
-              ))}
+              {medsLoading
+                ? [0,1].map(i => <SkeletonCard key={i} />)
+                : medications.slice(0, 2).map((m) => (
+                    <MedicationCard key={(m as any)._id ?? m.id} med={m} />
+                  ))}
             </div>
           </div>
         </div>
