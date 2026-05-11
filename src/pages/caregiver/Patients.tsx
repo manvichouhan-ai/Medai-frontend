@@ -10,6 +10,7 @@ import { PatientCard } from "@/features/patients/components/PatientCard";
 import { usePatients } from "@/hooks/queries";
 import { Users } from "lucide-react";
 import { toast } from "sonner";
+import { SkeletonGrid } from "@/components/common/Skeletons";
 
 export default function CaregiverPatients() {
   const [q, setQ] = useState("");
