@@ -9,6 +9,7 @@ import {
 import { AppLayout } from "@/components/layout/AppLayout";
 import { usePatients, useAlerts } from "@/hooks/queries";
 import { safeDistanceToNow } from "@/lib/date";
+import { SkeletonGrid } from "@/components/common/Skeletons";
 
 function riskFromRate(rate: number): "low" | "medium" | "high" {
   if (rate >= 90) return "low";
@@ -79,7 +80,7 @@ export default function CaregiverDashboard() {
         <h2 className="text-2xl font-bold text-slate-900">Patient Care Grid</h2>
       </div>
       {isLoading ? (
-        <p className="text-sm text-slate-500">Loading patients…</p>
+        <SkeletonGrid count={6} />
       ) : patients.length === 0 ? (
         <p className="text-sm text-slate-500">No patients yet.</p>
       ) : (
