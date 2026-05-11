@@ -7,10 +7,12 @@ import { useDoctorPatients, useAdherenceHistory } from "@/hooks/queries";
 import { Activity, AlertTriangle, BarChart3, Sparkles, Printer, Download } from "lucide-react";
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { toast } from "sonner";
+import { SkeletonStatCard, SkeletonChart, SkeletonTableRows } from "@/components/common/Skeletons";
 
 export default function DoctorReports() {
-  const { data: patients = [] } = useDoctorPatients();
-  const { data: adherenceHistory } = useAdherenceHistory({ groupBy: "day" });
+  const { data: patients = [], isLoading: pLoading } = useDoctorPatients();
+  const { data: adherenceHistory, isLoading: hLoading } = useAdherenceHistory({ groupBy: "day" });
+  const loading = pLoading || hLoading;
 
   const total = patients.length;
   const high = patients.filter((p) => (p.adherenceRate || 0) < 70).length;
@@ -62,6 +64,18 @@ export default function DoctorReports() {
         }
       />
 
+      {loading ? (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[0,1,2,3].map(i => <SkeletonStatCard key={i} />)}
+          </div>
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <SkeletonChart className="lg:col-span-2" />
+            <SkeletonChart />
+          </div>
+        </>
+      ) : (
+      <>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard label="Avg Adherence" value={`${avg}%`} sub="All patients" icon={BarChart3} tone="primary" />
         <KpiCard label="High-Risk" value={high} sub="Need intervention" icon={AlertTriangle} tone="destructive" />
@@ -127,6 +141,8 @@ export default function DoctorReports() {
           <li>Patricia Williams’ risk score is climbing — schedule a check-in this week.</li>
         </ul>
       </div>
+      </>
+      )}
     </AppLayout>
   );
 }
