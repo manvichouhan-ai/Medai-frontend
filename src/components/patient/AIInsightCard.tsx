@@ -24,12 +24,12 @@ export function AIInsightCard() {
         </div>
         
         {isLoading ? (
-          <>
-            <h3 className="mt-4 text-2xl font-bold">Analyzing your routine…</h3>
-            <p className="mt-3 text-sm leading-relaxed text-white/90">
-              Loading AI insights…
-            </p>
-          </>
+          <div className="mt-4 space-y-3">
+            <div className="h-6 w-3/4 animate-pulse rounded bg-white/30" />
+            <div className="h-4 w-full animate-pulse rounded bg-white/20" />
+            <div className="h-4 w-5/6 animate-pulse rounded bg-white/20" />
+            <div className="h-16 w-full animate-pulse rounded-lg bg-white/10" />
+          </div>
         ) : error ? (
           <>
             <h3 className="mt-4 text-2xl font-bold">Insights Unavailable</h3>
