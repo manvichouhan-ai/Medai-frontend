@@ -21,6 +21,7 @@ import CaregiverNotifications from "./pages/caregiver/CaregiverNotifications";
 import DoctorDashboard from "./pages/doctor/Dashboard";
 import DoctorPatients from "./pages/doctor/Patients";
 import DoctorPatientDetail from "./pages/doctor/PatientDetail";
+import DoctorMedications from "./pages/doctor/Medications";
 import DoctorCreatePatient from "./pages/doctor/CreatePatient";
 import DoctorCreateCaregiver from "./pages/doctor/CreateCaregiver";
 import DoctorAlerts from "./pages/doctor/Alerts";
@@ -69,6 +70,7 @@ function AppRoutes() {
       <Route path="/doctor/patients/create" element={<RoleGuard allow={["doctor"]}><DoctorCreatePatient /></RoleGuard>} />
       <Route path="/doctor/caregivers/create" element={<RoleGuard allow={["doctor"]}><DoctorCreateCaregiver /></RoleGuard>} />
       <Route path="/doctor/patients/:id" element={<RoleGuard allow={["doctor"]}><DoctorPatientDetail /></RoleGuard>} />
+      <Route path="/doctor/medications" element={<RoleGuard allow={["doctor"]}><DoctorMedications /></RoleGuard>} />
       <Route path="/doctor/alerts" element={<RoleGuard allow={["doctor"]}><DoctorAlerts /></RoleGuard>} />
       <Route path="/doctor/reports" element={<RoleGuard allow={["doctor"]}><DoctorReports /></RoleGuard>} />
       <Route path="/doctor/report" element={<Navigate to="/doctor/reports" replace />} />

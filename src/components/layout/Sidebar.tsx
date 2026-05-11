@@ -23,6 +23,7 @@ const NAV_BY_ROLE: Record<Role, { to: string; label: string; icon: React.Compone
     { to: "/doctor/patients", label: "Patients", icon: Stethoscope },
     { to: "/doctor/patients/create", label: "Add Patient", icon: UserPlus },
     { to: "/doctor/caregivers/create", label: "Add Caregiver", icon: HeartHandshake },
+    { to: "/doctor/medications", label: "Medication Catalog", icon: Pill },
     { to: "/doctor/alerts", label: "Alerts", icon: Bell },
     { to: "/doctor/reports", label: "Reports", icon: FileText },
   ],

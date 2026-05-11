@@ -228,3 +228,39 @@ export interface Intervention {
   createdAt: string;
   updatedAt?: string;
 }
+
+// ---------- Medication Catalog (Master Medications) ----------
+export interface MedicationCatalog {
+  id: string;
+  _id?: string;
+  name: string;
+  genericName?: string;
+  category: string;
+  strength: string;
+  form: "tablet" | "capsule" | "syrup" | "injection" | "other";
+  manufacturer?: string;
+  description?: string;
+  sideEffects?: string[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+// ---------- Patient Medication Assignment ----------
+export interface PatientMedicationAssignment {
+  id: string;
+  _id?: string;
+  patientId: string;
+  medicationId: string;
+  medicationCatalog?: MedicationCatalog;
+  dosage: string;
+  scheduleType: "daily" | "weekly";
+  times: string[];
+  daysOfWeek?: string[];
+  instructions?: string;
+  startDate: string;
+  endDate?: string;
+  isActive: boolean;
+  prescribedBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+}

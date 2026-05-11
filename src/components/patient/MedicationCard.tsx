@@ -9,13 +9,19 @@ const TYPE_BADGE: Record<string, string> = {
 };
 
 export function MedicationCard({ med }: { med: Medication }) {
-  const times = med.frequency?.times ?? [];
+  const times = (med as any).times ?? med.frequency?.times ?? [];
   const type = med.type ?? "Prescription";
   const daysLeft = med.endDate
-    ? Math.max(0, Math.ceil((new Date(med.endDate).getTime() - Date.now()) / 86400000))
+    ? Math.max(
+        0,
+        Math.ceil((new Date(med.endDate).getTime() - Date.now()) / 86400000),
+      )
     : "∞";
   return (
-    <Link to={`/patient/medications/${(med as any)._id ?? med.id}`} className="card-base block p-5 transition hover:shadow-md">
+    <Link
+      to={`/patient/medications/${(med as any)._id ?? med.id}`}
+      className="card-base block p-5 transition hover:shadow-md"
+    >
       <div className="flex items-start gap-4">
         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent text-primary">
           <Pill className="h-5 w-5" />
@@ -23,12 +29,17 @@ export function MedicationCard({ med }: { med: Medication }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h4 className="text-lg font-bold text-slate-900 truncate">{med.name}</h4>
+              <h4 className="text-lg font-bold text-slate-900 truncate">
+                {med.name}
+              </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                {med.dosage} • {times.length <= 1 ? "Once daily" : `${times.length}x daily`}
+                {med.dosage} •{" "}
+                {times.length <= 1 ? "Once daily" : `${times.length}x daily`}
               </p>
             </div>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${TYPE_BADGE[type]}`}>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${TYPE_BADGE[type]}`}
+            >
               {type}
             </span>
           </div>

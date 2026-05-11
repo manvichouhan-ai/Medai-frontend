@@ -14,14 +14,14 @@ export interface MedicationCreateInput {
 }
 
 export const MedicationsApi = {
-  list: async (): Promise<Medication[]> => {
-    const response = await api.get<any>("/medications");
+  list: async (patientId?: string): Promise<Medication[]> => {
+    const response = await api.get<any>("/medications", { params: patientId ? { patientId } : {} });
     const d = response.data;
     const arr = Array.isArray(d) ? d : Array.isArray(d?.medications) ? d.medications : Array.isArray(d?.data) ? d.data : [];
     return normalizeIds(arr);
   },
-  today: async (): Promise<TodayMedicationDose[]> => {
-    const response = await api.get<any>("/medications/today");
+  today: async (patientId?: string): Promise<TodayMedicationDose[]> => {
+    const response = await api.get<any>("/medications/today", { params: patientId ? { patientId } : {} });
     const d = response.data;
     const arr = Array.isArray(d) ? d : Array.isArray(d?.doses) ? d.doses : Array.isArray(d?.medications) ? d.medications : Array.isArray(d?.data) ? d.data : [];
     return normalizeIds(arr);

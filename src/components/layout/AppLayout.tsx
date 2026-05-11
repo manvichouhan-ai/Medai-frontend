@@ -1,6 +1,7 @@
 import { ReactNode, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
+import { useFCMToken } from "@/hooks/useFCMToken";
 
 interface Props {
   title: string;
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function AppLayout({ title, search, children }: Props) {
+  useFCMToken();
   const [open, setOpen] = useState(false);
   return (
     <div className="flex min-h-screen bg-page">

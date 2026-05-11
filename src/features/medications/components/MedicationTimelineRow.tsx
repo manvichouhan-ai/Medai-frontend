@@ -1,5 +1,6 @@
+// src/features/medications/components/MedicationTimelineRow.tsx
 import { CheckCircle2, Clock, AlertTriangle, Pill } from "lucide-react";
-import { format } from "date-fns";
+import { format, isValid } from "date-fns";
 import type { MockDose } from "@/features/shared/mock/patients";
 
 export function MedicationTimelineRow({
@@ -11,7 +12,10 @@ export function MedicationTimelineRow({
   onAssist?: () => void;
   canAssist?: boolean;
 }) {
-  const time = format(new Date(dose.scheduledAt), "hh:mm a");
+  // FIXED: guard invalid date before format()
+  const dateVal = dose.scheduledAt ? new Date(dose.scheduledAt) : null;
+  const time = dateVal && isValid(dateVal) ? format(dateVal, "hh:mm a") : "--:--";
+
   const isTaken = dose.status === "taken";
   const isMissed = dose.status === "missed";
   const isPending = dose.status === "pending";
@@ -52,7 +56,9 @@ export function MedicationTimelineRow({
             <h4 className="mt-0.5 text-sm font-bold text-slate-900">
               {dose.medicationName} <span className="text-slate-500">{dose.dosage}</span>
             </h4>
-            {dose.assistedBy && <p className="text-xs text-slate-500">Assisted by {dose.assistedBy}</p>}
+            {dose.assistedBy && (
+              <p className="text-xs text-slate-500">Assisted by {dose.assistedBy}</p>
+            )}
           </div>
           {canAssist && (isPending || isMissed) && (
             <button

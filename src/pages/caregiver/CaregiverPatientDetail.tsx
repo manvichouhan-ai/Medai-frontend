@@ -1,27 +1,43 @@
-import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PatientHeader } from "@/features/patients/components/PatientHeader";
 import { SectionCard, EmptyState } from "@/features/shared/ui";
 import { DoseCompletionCard } from "@/components/caregiver/DoseCompletionCard";
-import { usePatientSummary, useDoctorPatientDoseLogs, useAlerts } from "@/hooks/queries";
-import { Phone, Stethoscope, AlertTriangle, Lock, Mail } from "lucide-react";
+import { usePatientSummary, useTodayDoses, useAlerts } from "@/hooks/queries";
+import { Phone, Stethoscope, AlertTriangle, Lock, Mail, Inbox, CheckCircle2, Pill } from "lucide-react";
 import { toast } from "sonner";
-import { formatDistanceToNow } from "date-fns";
-import type { Alert, DoseLog } from "@/types";
+import { safeDistanceToNow, safeFormat } from "@/lib/date";
+import type { Alert } from "@/types";
 
 export default function CaregiverPatientDetail() {
   const { id } = useParams();
   const { data: summary, isLoading, error } = usePatientSummary(id);
-  const { data: doseLogs = [] } = useDoctorPatientDoseLogs(id, {});
+  const { data: rawDoses = [] } = useTodayDoses(id);
   const { data: alerts = [] } = useAlerts({});
+
+  // Sort by scheduledTime
+  const todayDoses = [...rawDoses].sort(
+    (a: any, b: any) => +new Date(a.scheduledTime) - +new Date(b.scheduledTime)
+  );
+
+  const takenToday = todayDoses.filter(
+    (d: any) => d.status === "taken" || d.status === "delayed"
+  ).length;
+
+  const now = new Date();
+
+  // Split into pending/upcoming vs past for display
+  const activeDoses = todayDoses.filter(
+    (d: any) => d.status === "pending" || d.status === "taken" ||
+                d.status === "missed" || d.status === "delayed"
+  );
 
   if (isLoading) {
     return (
       <AppLayout title="Patient">
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4" />
             <p className="text-sm text-slate-500">Loading patient details...</p>
           </div>
         </div>
@@ -29,7 +45,7 @@ export default function CaregiverPatientDetail() {
     );
   }
 
-  if (error || !summary) {
+  if (error || !summary?.patient) {
     return (
       <AppLayout title="Patient">
         <EmptyState icon={AlertTriangle} title="Patient not found" />
@@ -37,31 +53,35 @@ export default function CaregiverPatientDetail() {
     );
   }
 
-  const { patient, adherenceSummary } = summary;
-  
-  // Create extended patient object with all required properties
+  const patient = summary.patient as any;
+  const adherenceArr: any[] = Array.isArray(summary.adherence) ? summary.adherence : [];
+  const avgAdherence = adherenceArr.length
+    ? Math.round(adherenceArr.reduce((a: number, m: any) => a + (m.adherence ?? 0), 0) / adherenceArr.length)
+    : 0;
+  const recentAlerts: any[] = Array.isArray(summary.recentAlerts) ? summary.recentAlerts : [];
+
   const extendedPatient = {
-    ...patient,
-    age: 65,
-    phone: "+1 (555) 000-0000",
-    email: patient.email || "patient@example.com",
+    id: patient.id ?? patient._id,
+    fullName: patient.fullName ?? "Unknown",
+    email: patient.email ?? "",
+    phone: patient.phone ?? "",
+    age: patient.age ?? 0,
+    conditions: patient.conditions ?? [],
+    emergencyContact: patient.emergencyContact?.phone ?? patient.emergencyContact ?? "N/A",
     avatarColor: "bg-slate-100 text-slate-700",
-    riskLevel: adherenceSummary.weeklyRate < 60 ? "high" : adherenceSummary.weeklyRate < 80 ? "medium" : "low" as "low" | "medium" | "high",
-    riskScore: 100 - adherenceSummary.weeklyRate,
-    activeMedications: 0,
-    missedThisWeek: 0,
+    adherenceRate: avgAdherence,
+    riskLevel: (avgAdherence < 60 ? "high" : avgAdherence < 80 ? "medium" : "low") as "low" | "medium" | "high",
+    riskScore: 100 - avgAdherence,
+    activeMedications: adherenceArr.length,
+    missedThisWeek: recentAlerts.filter((a) => a.type === "missed_dose").length,
     caregiver: "You",
-    doctor: "Dr. Patel",
-    nextDoseAt: "N/A",
+    doctor: "—",
+    nextDoseAt: "—",
     nextMedication: "N/A",
-    lastActiveISO: new Date().toISOString(),
-    conditions: [],
-    emergencyContact: "N/A",
-    adherenceRate: adherenceSummary.weeklyRate,
+    lastActiveISO: patient.updatedAt ?? new Date().toISOString(),
+    isActive: patient.isActive ?? true,
   };
-  
-  const doses = doseLogs.filter((log: DoseLog) => log.status !== 'skipped');
-  const taken = doses.filter((d) => d.status === "taken" || d.status === "delayed").length;
+
   const patientAlerts = alerts.filter((a: Alert) => a.patientId === id);
 
   return (
@@ -82,40 +102,101 @@ export default function CaregiverPatientDetail() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <SectionCard title={`Today's Medication Schedule (${taken}/${doses.length} done)`}>
+
+          {/* TODAY'S DOSES */}
+          <SectionCard title={`Today's Medication Schedule (${takenToday}/${todayDoses.length} done)`}>
             <div className="space-y-3">
-              {doses.length === 0 && <p className="text-sm text-slate-500">No doses scheduled today.</p>}
-              {doses.map((d) => (
-                <DoseCompletionCard key={(d as any)._id ?? d.id} dose={d} />
-              ))}
+              {todayDoses.length === 0 ? (
+                <EmptyState icon={Inbox} title="No doses scheduled today" />
+              ) : (
+                activeDoses.map((d: any) => {
+                  const isFuture = new Date(d.scheduledTime) > now;
+                  const med = typeof d.medicationId === "object" ? d.medicationId : null;
+                  const name = (med as any)?.name ?? "Medication";
+                  const dosage = (med as any)?.dosage ?? (med as any)?.strength ?? "";
+                  const time = safeFormat(d.scheduledTime, "hh:mm a", "--:--");
+                  const isPending = d.status === "pending";
+                  const isTaken = d.status === "taken" || d.status === "delayed";
+                  const isMissed = d.status === "missed";
+
+                  return (
+                    <div key={d.id ?? d._id} className={`rounded-xl border p-4 ${
+                      isTaken ? "border-success/30 bg-success/5"
+                      : isMissed ? "border-destructive/30 bg-destructive/5"
+                      : isFuture ? "border-slate-100 bg-slate-50"
+                      : "border-primary/20 bg-accent/20"
+                    }`}>
+                      <div className="flex items-start gap-3">
+                        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${
+                          isTaken ? "bg-success text-white"
+                          : isMissed ? "bg-destructive/10 text-destructive"
+                          : "bg-accent text-primary"
+                        }`}>
+                          {isTaken ? <CheckCircle2 className="h-5 w-5" />
+                          : isMissed ? <AlertTriangle className="h-5 w-5" />
+                          : <Pill className="h-5 w-5" />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-xs font-bold uppercase tracking-wider ${
+                            isMissed ? "text-destructive" : isTaken ? "text-success" : "text-primary"
+                          }`}>
+                            {time}
+                            {isMissed && " · MISSED"}
+                            {isTaken && " · COMPLETED"}
+                            {isPending && !isFuture && " · DUE NOW"}
+                            {isFuture && " · UPCOMING"}
+                          </p>
+                          <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                            {name} <span className="text-slate-500 font-normal">{dosage}</span>
+                          </p>
+                          {(med as any)?.instructions && (
+                            <p className="text-xs text-slate-500">{(med as any).instructions}</p>
+                          )}
+                        </div>
+                        {/* Action button via DoseCompletionCard logic */}
+                        {!isTaken && !isFuture && (
+                          <DoseCompletionCard dose={d} compact />
+                        )}
+                        {isTaken && (
+                          <span className="rounded-lg bg-success/20 px-3 py-1.5 text-xs font-semibold text-success shrink-0">
+                            Done
+                          </span>
+                        )}
+                        {isFuture && (
+                          <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400 shrink-0">
+                            Scheduled
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </SectionCard>
 
-          <SectionCard title="Doctor Instructions">
-            <ul className="space-y-2 text-sm text-slate-700">
-              <li>• Take Metformin with meals to reduce GI side effects.</li>
-              <li>• Monitor blood pressure 30 minutes after Lisinopril dose.</li>
-              <li>• Contact Dr. Patel if patient reports dizziness or nausea.</li>
-            </ul>
-            <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">
-              <Lock className="mr-1 inline h-3.5 w-3.5" />
-              You cannot prescribe, modify dosages, or change treatment plans.
-            </div>
-          </SectionCard>
-
+          {/* RECENT ALERTS */}
           <SectionCard title="Recent Alerts">
-            {patientAlerts.length === 0 ? (
+            {recentAlerts.length === 0 ? (
               <p className="text-sm text-slate-500">No recent alerts.</p>
             ) : (
               <ul className="space-y-3">
-                {patientAlerts.slice(0, 5).map((a) => (
+                {recentAlerts.slice(0, 5).map((a) => (
                   <li key={a.id} className="rounded-lg border border-slate-100 p-3">
-                    <p className="text-sm font-semibold text-slate-900">{a.title || a.type}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</p>
+                    <p className="text-sm font-semibold text-slate-900">{a.message}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {safeDistanceToNow(a.createdAt, { addSuffix: true })}
+                    </p>
                   </li>
                 ))}
               </ul>
             )}
+          </SectionCard>
+
+          <SectionCard title="Doctor Instructions">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">
+              <Lock className="mr-1 inline h-3.5 w-3.5" /> You cannot prescribe, modify dosages, or change treatment plans.
+            </div>
           </SectionCard>
         </div>
 
@@ -123,30 +204,45 @@ export default function CaregiverPatientDetail() {
           <SectionCard title="Adherence Summary">
             <div className="space-y-3">
               <div className="flex items-baseline justify-between">
-                <p className="text-sm text-slate-500">Today</p>
-                <p className="text-lg font-bold text-primary">{doses.length === 0 ? 0 : Math.round((taken / doses.length) * 100)}%</p>
+                <p className="text-sm text-slate-500">Overall</p>
+                <p className="text-lg font-bold text-primary">{avgAdherence}%</p>
               </div>
+              {adherenceArr.map((m: any) => (
+                <div key={m.medicationId} className="flex items-baseline justify-between">
+                  <p className="text-sm text-slate-500 truncate max-w-[120px]">{m.name}</p>
+                  <p className="text-lg font-bold text-slate-900">{m.adherence ?? 0}%</p>
+                </div>
+              ))}
               <div className="flex items-baseline justify-between">
-                <p className="text-sm text-slate-500">7-day</p>
-                <p className="text-lg font-bold text-slate-900">{extendedPatient.adherenceRate}%</p>
-              </div>
-              <div className="flex items-baseline justify-between">
-                <p className="text-sm text-slate-500">Missed (7d)</p>
+                <p className="text-sm text-slate-500">Missed alerts</p>
                 <p className="text-lg font-bold text-destructive">
-                  {patientAlerts.filter(a => a.type === 'missed_dose').length}
+                  {recentAlerts.filter((a) => a.type === "missed_dose").length}
                 </p>
               </div>
             </div>
           </SectionCard>
 
-          <SectionCard title="Emergency Contact">
-            <p className="text-sm font-semibold text-slate-900">{extendedPatient.phone}</p>
-            <p className="mt-3 text-xs text-slate-500">Primary doctor: Dr. Patel</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <a href={`tel:${extendedPatient.phone}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                <Phone className="h-3.5 w-3.5" /> {extendedPatient.phone}
+          <SectionCard title="Patient Info">
+            <div className="space-y-2 text-sm">
+              {patient.conditions?.length > 0 && (
+                <div>
+                  <p className="text-xs text-slate-500">Conditions</p>
+                  <p className="font-medium">{patient.conditions.join(", ")}</p>
+                </div>
+              )}
+              {patient.emergencyContact && typeof patient.emergencyContact === "object" && (
+                <div>
+                  <p className="text-xs text-slate-500">Emergency Contact</p>
+                  <p className="font-medium">{patient.emergencyContact.name} ({patient.emergencyContact.relationship})</p>
+                  <p className="text-xs text-slate-500">{patient.emergencyContact.phone}</p>
+                </div>
+              )}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={`tel:${patient.phone}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                <Phone className="h-3.5 w-3.5" /> {patient.phone}
               </a>
-              <a href={`mailto:${extendedPatient.email}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <a href={`mailto:${patient.email}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                 <Mail className="h-3.5 w-3.5" /> Email
               </a>
             </div>

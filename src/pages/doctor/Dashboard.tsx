@@ -109,22 +109,28 @@ export default function DoctorDashboard() {
 
         <SectionCard title="Alert Feed" className="lg:col-span-1">
           <ul className="space-y-3">
-            {alerts.slice(0, 4).map((a) => (
-              <li key={a.id} className="flex gap-3">
-                <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
-                  a.severity === "critical" || a.severity === "high"
-                    ? "bg-destructive"
-                    : a.severity === "medium"
-                    ? "bg-warning"
-                    : "bg-info"
-                }`} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">{a.title ?? a.type}</p>
-                  <p className="truncate text-xs text-slate-500">{formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</p>
-                </div>
-                <Link to="/doctor/alerts" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><Eye className="h-4 w-4" /></Link>
-              </li>
-            ))}
+{alerts.slice(0, 4).map((a) => (
+  <li key={a.id} className="flex gap-3">
+    <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+      a.severity === "critical" || a.severity === "high"
+        ? "bg-destructive"
+        : a.severity === "medium"
+        ? "bg-warning"
+        : "bg-info"
+    }`} />
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-sm font-semibold text-slate-900">{a.title ?? a.type}</p>
+      <p className="truncate text-xs text-slate-500">
+        {a.createdAt && !isNaN(new Date(a.createdAt).getTime())
+          ? formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })
+          : "some time ago"}
+      </p>
+    </div>
+    <Link to="/doctor/alerts" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100">
+      <Eye className="h-4 w-4" />
+    </Link>
+  </li>
+))}
             {alerts.length === 0 && <li className="px-2 py-3 text-sm text-slate-500">No active alerts</li>}
           </ul>
         </SectionCard>

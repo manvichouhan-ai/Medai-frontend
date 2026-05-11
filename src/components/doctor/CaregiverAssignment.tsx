@@ -11,6 +11,15 @@ export function CaregiverAssignment({ patientId }: { patientId: string }) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string>("");
 
+  // Helper to get string ID from caregiver object
+  const getCaregiverId = (c: any): string => {
+    if (typeof c.id === 'string') return c.id;
+    if (typeof c._id === 'string') return c._id;
+    if (c.id && typeof c.id === 'object' && c.id.toString) return c.id.toString();
+    if (c._id && typeof c._id === 'object' && c._id.toString) return c._id.toString();
+    return String(c.id || c._id || '');
+  };
+
   const filtered = useMemo(
     () => caregivers.filter((c) => c.fullName.toLowerCase().includes(q.toLowerCase())),
     [caregivers, q]
@@ -46,11 +55,12 @@ export function CaregiverAssignment({ patientId }: { patientId: string }) {
         <ul className="max-h-64 space-y-2 overflow-auto">
           {filtered.map((c) => {
             const atMax = (c.patientCount ?? 0) >= MAX;
+            const caregiverId = getCaregiverId(c);
             return (
               <li
-                key={c.id}
+                key={caregiverId}
                 className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
-                  selected === c.id ? "border-primary bg-accent/40" : "border-slate-200 bg-white"
+                  selected === caregiverId ? "border-primary bg-accent/40" : "border-slate-200 bg-white"
                 } ${atMax ? "opacity-60" : ""}`}
               >
                 <div className="min-w-0">
@@ -65,13 +75,13 @@ export function CaregiverAssignment({ patientId }: { patientId: string }) {
                   </span>
                 ) : (
                   <button
-                    onClick={() => setSelected(c.id)}
+                    onClick={() => setSelected(caregiverId)}
                     disabled={atMax}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                      selected === c.id ? "bg-primary text-primary-foreground" : "border border-slate-200 text-slate-700 hover:bg-slate-50"
+                      selected === caregiverId ? "bg-primary text-primary-foreground" : "border border-slate-200 text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    {selected === c.id ? "Selected" : "Select"}
+                    {selected === caregiverId ? "Selected" : "Select"}
                   </button>
                 )}
               </li>

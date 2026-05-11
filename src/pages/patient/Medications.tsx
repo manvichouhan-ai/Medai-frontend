@@ -3,9 +3,11 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { useMedications } from "@/hooks/queries";
 import { MedicationCard } from "@/components/patient/MedicationCard";
 import { EmptyState } from "@/components/common/EmptyState";
+import { useAuth } from "@/context/AuthContext";
 
 export default function Medications() {
-  const { data: meds = [], isLoading, isError, error } = useMedications();
+  const { user } = useAuth();
+  const { data: meds = [], isLoading, isError, error } = useMedications(user?.id);
 
   return (
     <AppLayout title="Medications" search="Search medications…">

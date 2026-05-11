@@ -11,11 +11,12 @@ import { useAuth } from "@/context/AuthContext";
 
 export default function PatientDashboard() {
   const { user } = useAuth();
-  const { data: meds } = useMedications();
-  const { data: today } = useTodayDoses();
+  const userId = (user as any)?._id ?? user?.id;
+  const { data: meds } = useMedications(userId);
+  const { data: today } = useTodayDoses(userId);
   const { data: summary } = useAdherenceSummary("week");
   const { data: logs } = useDoseLogs();
-  const { data: riskData, isLoading: isLoadingRisk, error: riskError } = useRisk((user as any)?._id ?? user?.id);
+  const { data: riskData, isLoading: isLoadingRisk, error: riskError } = useRisk(userId);
 
   const medications = Array.isArray(meds) ? meds : [];
   const doseLogs = Array.isArray(logs) ? logs : [];

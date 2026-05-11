@@ -1,98 +1,307 @@
 import { Link } from "react-router-dom";
-import { Users, AlertTriangle, BarChart3, CheckCheck, MessageSquare } from "lucide-react";
+import {
+  Users,
+  AlertTriangle,
+  CheckCheck,
+  Clock,
+  Phone,
+  BellRing,
+  Stethoscope,
+} from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { usePatients, useAlerts } from "@/hooks/queries";
-import { formatDistanceToNow } from "date-fns";
-
-function riskFromRate(rate: number): "low" | "medium" | "high" {
-  if (rate >= 90) return "low";
-  if (rate >= 75) return "medium";
-  return "high";
-}
-
-const RISK = {
-  high: { border: "border-l-destructive", badge: "bg-destructive/10 text-destructive", label: "HIGH RISK" },
-  medium: { border: "border-l-warning", badge: "bg-warning/10 text-warning", label: "WARNING" },
-  low: { border: "border-l-success", badge: "bg-success/10 text-success", label: "STABLE" },
-} as const;
+import { PageHeader, KpiCard, SectionCard } from "@/features/shared/ui";
+import { usePatients, useTodayDoses, useAlerts } from "@/hooks/queries";
+import { format } from "date-fns";
+import { safeFormat, safeDistanceToNow } from "@/lib/date";
+import { toast } from "sonner";
+import type { Alert, TodayMedicationDose } from "@/types";
 
 export default function CaregiverDashboard() {
-  const { data: patients = [], isLoading } = usePatients();
-  const { data: alerts = [] } = useAlerts({ status: "active" });
-  const unread = alerts.length;
-  const avg = patients.length ? Math.round(patients.reduce((a, p) => a + p.adherenceRate, 0) / patients.length) : 0;
+  const {
+    data: patients = [],
+    isLoading: patientsLoading,
+    error: patientsError,
+  } = usePatients();
+  const {
+    data: dosesData = [],
+    isLoading: dosesLoading,
+    error: dosesError,
+  } = useTodayDoses();
+  const {
+    data: alerts = [],
+    isLoading: alertsLoading,
+    error: alertsError,
+  } = useAlerts({ status: "active" });
+
+  const doses = (dosesData as TodayMedicationDose[]).flatMap((item) =>
+    item.scheduledDoses.map((dose, index) => ({
+      id: `${item.medication.id}-${index}`,
+      patientId: "",
+      medicationId: item.medication.id,
+      medicationName: item.medication.name,
+      dosage: item.medication.dosage,
+      scheduledAt: dose.time,
+      status: dose.taken ? "taken" : "pending",
+      takenAt: dose.taken ? dose.time : undefined,
+      assistedBy: undefined,
+    })),
+  );
+
+  const totalToday = doses.length;
+  const completed = doses.filter((d) => d.status === "taken").length;
+  const missed = doses.filter((d) => d.status === "missed").length;
+  const upcoming = doses.filter((d) => d.status === "pending");
+
+  if (patientsLoading || dosesLoading || alertsLoading) {
+    return (
+      <AppLayout title="Caregiver Dashboard">
+        <PageHeader
+          title="Today's Care"
+          subtitle={format(new Date(), "EEEE, MMM d")}
+        />
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4" />
+            <p className="text-sm text-slate-500">Loading dashboard data...</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (patientsError || dosesError || alertsError) {
+    return (
+      <AppLayout title="Caregiver Dashboard">
+        <PageHeader
+          title="Today's Care"
+          subtitle={format(new Date(), "EEEE, MMM d")}
+        />
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <p className="text-sm text-destructive mb-2">
+              Failed to load dashboard data
+            </p>
+            <p className="text-xs text-slate-500">
+              Please try refreshing the page
+            </p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
-    <AppLayout title="Patient Overview" search="Search patients…">
+    <AppLayout title="Caregiver Dashboard">
+      <PageHeader
+        title="Today's Care"
+        subtitle={format(new Date(), "EEEE, MMM d")}
+      />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Total Patients" value={patients.length} sub="Currently in care" icon={<Users className="h-5 w-5" />} tone="info" />
-        <Stat label="Critical Alerts" value={String(unread).padStart(2, "0")} sub="Immediate action" icon={<AlertTriangle className="h-5 w-5" />} tone="destructive" />
-        <Stat label="Avg Adherence" value={`${avg}%`} sub="Across panel" icon={<BarChart3 className="h-5 w-5" />} tone="info" />
-        <Stat label="Active Patients" value={patients.filter((p) => p.adherenceRate >= 75).length} sub="On track" icon={<CheckCheck className="h-5 w-5" />} tone="success" />
+        <KpiCard
+          label="Assigned Patients"
+          value={patients.length}
+          sub="Currently in care"
+          icon={Users}
+          tone="info"
+        />
+        <KpiCard
+          label="Completed Today"
+          value={`${completed}/${totalToday}`}
+          sub="Doses assisted"
+          icon={CheckCheck}
+          tone="success"
+        />
+        <KpiCard
+          label="Missed"
+          value={missed}
+          sub="Need follow-up"
+          icon={AlertTriangle}
+          tone="destructive"
+        />
+        <KpiCard
+          label="Emergency Alerts"
+          value={alerts.filter((a) => a.severity === "critical").length}
+          sub="Critical"
+          icon={AlertTriangle}
+          tone="warning"
+        />
       </div>
 
-      <div className="mt-8 mb-4 flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-slate-900">Patient Care Grid</h2>
-      </div>
-
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading patients…</p>
-      ) : patients.length === 0 ? (
-        <p className="text-sm text-slate-500">No patients yet.</p>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {patients.map((p, i) => {
-            const level = riskFromRate(p.adherenceRate);
-            const r = RISK[level];
-            return (
-              <div key={p.id ?? p.email ?? i} className={`card-base border-l-4 ${r.border} p-5`}>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-12 w-12 place-items-center rounded-full bg-slate-200 text-slate-500 font-semibold">
-                      {(p.fullName ?? "?").split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="text-base font-bold text-slate-900">{p.fullName}</p>
-                      <p className="text-xs text-slate-500">{p.email ?? p.id}</p>
-                    </div>
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <SectionCard title="Today's Medication Tasks" className="lg:col-span-2">
+          <ul className="divide-y divide-slate-100">
+            {doses.map((d) => {
+              const patient = patients.find((p) => p.id === d.patientId);
+              const time = safeFormat(d.scheduledAt, "hh:mm a", "--:--");
+              const tone =
+                d.status === "taken"
+                  ? "bg-success/10 text-success"
+                  : d.status === "missed"
+                    ? "bg-destructive/10 text-destructive"
+                    : d.status === "delayed"
+                      ? "bg-warning/10 text-warning"
+                      : "bg-accent text-primary";
+              return (
+                <li
+                  key={d.id}
+                  className="flex flex-wrap items-center gap-3 py-3"
+                >
+                  <div
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${tone}`}
+                  >
+                    <Clock className="h-4 w-4" />
                   </div>
-                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${r.badge}`}>{r.label}</span>
-                </div>
-                <div className="mt-5 flex justify-between text-sm">
-                  <div>
-                    <p className="text-xs text-slate-500">Adherence</p>
-                    <p className={`text-2xl font-bold ${p.adherenceRate < 70 ? "text-destructive" : p.adherenceRate < 85 ? "text-warning" : "text-success"}`}>{p.adherenceRate}%</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-slate-500">Last Active</p>
-                    <p className="text-base font-bold text-slate-900">
-                      {p.lastActive ? `${formatDistanceToNow(new Date(p.lastActive))} ago` : "—"}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                      {patient?.fullName || "Patient"} — {d.medicationName}{" "}
+                      {d.dosage}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {time} · <span className="capitalize">{d.status}</span>
+                      {d.assistedBy && ` · assisted by ${d.assistedBy}`}
                     </p>
                   </div>
-                </div>
-                <div className="mt-4 flex gap-2">
-                  <Link to={`/caregiver/patients/${p.id}`} className="flex-1 rounded-lg bg-primary py-2.5 text-center text-sm font-semibold text-primary-foreground hover:bg-primary-glow">Details</Link>
-                  <button className="grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><MessageSquare className="h-4 w-4" /></button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </AppLayout>
-  );
-}
+                  {(d.status === "pending" ||
+                    d.status === "missed" ||
+                    d.status === "delayed") && (
+                    <button
+                      onClick={() => toast.success("Marked as assisted")}
+                      className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary-glow"
+                    >
+                      Mark Assisted
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+            {doses.length === 0 && (
+              <li className="py-8 text-center text-sm text-slate-500">
+                No medication tasks scheduled for today.
+              </li>
+            )}
+          </ul>
+        </SectionCard>
 
-function Stat({ label, value, sub, icon, tone }: any) {
-  const tones: any = { info: "bg-info/10 text-info", destructive: "bg-destructive/10 text-destructive", success: "bg-success/10 text-success", warning: "bg-warning/10 text-warning" };
-  return (
-    <div className="card-base p-5">
-      <div className="flex items-start justify-between">
-        <p className="text-sm font-medium text-slate-600">{label}</p>
-        <div className={`grid h-9 w-9 place-items-center rounded-lg ${tones[tone]}`}>{icon}</div>
+        <SectionCard title="Quick Patient Cards">
+          <ul className="space-y-3">
+            {patients.slice(0, 4).map((p) => (
+              <li
+                key={p.id}
+                className="flex items-center gap-3 rounded-lg border border-slate-100 p-3"
+              >
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-slate-200 text-slate-500 text-sm font-semibold">
+                  {p.fullName
+                    ? p.fullName
+                        .split(" ")
+                        .map((n) => n[0])
+                        .join("")
+                        .slice(0, 2)
+                    : "P"}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {p.fullName || "Patient"}
+                  </p>
+                  <p
+                    className={`text-xs font-medium ${p.adherenceRate >= 85 ? "text-success" : p.adherenceRate >= 70 ? "text-warning" : "text-destructive"}`}
+                  >
+                    {p.adherenceRate}% adherence
+                  </p>
+                </div>
+                <Link
+                  to={`/caregiver/patients/${p.id}`}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Open
+                </Link>
+              </li>
+            ))}
+            {patients.length === 0 && (
+              <li className="py-8 text-center text-sm text-slate-500">
+                No patients assigned yet.
+              </li>
+            )}
+          </ul>
+        </SectionCard>
       </div>
-      <p className={`mt-3 text-3xl font-bold ${tone === "destructive" ? "text-destructive" : "text-slate-900"}`}>{value}</p>
-      <p className={`mt-1 text-xs ${tone === "destructive" ? "text-destructive" : "text-slate-500"}`}>{sub}</p>
-    </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <SectionCard
+          title="Upcoming Medication Times"
+          className="lg:col-span-2"
+        >
+          <ul className="space-y-2">
+            {upcoming.slice(0, 6).map((d) => {
+              const p = patients.find((x) => x.id === d.patientId);
+              return (
+                <li
+                  key={d.id}
+                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"
+                >
+                  <span className="font-medium text-slate-900">
+                    {p?.fullName || "Patient"}
+                  </span>
+                  <span className="text-slate-600">
+                    {d.medicationName} {d.dosage}
+                  </span>
+                  <span className="font-semibold text-primary">
+                    {safeFormat(d.scheduledAt, "hh:mm a", "--:--")}
+                  </span>
+                </li>
+              );
+            })}
+            {upcoming.length === 0 && (
+              <li className="text-sm text-slate-500">All doses handled.</li>
+            )}
+          </ul>
+        </SectionCard>
+
+        <SectionCard title="Alert Timeline">
+          <ul className="space-y-3">
+            {alerts.slice(0, 4).map((a) => (
+              <li key={a.id} className="flex gap-2">
+                <span
+                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === "critical" ? "bg-destructive" : a.severity === "high" ? "bg-destructive/70" : a.severity === "medium" ? "bg-warning" : "bg-info"}`}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {a.title || a.type}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {safeDistanceToNow(a.createdAt, { addSuffix: true })}
+                  </p>
+                </div>
+              </li>
+            ))}
+            {alerts.length === 0 && (
+              <li className="py-4 text-center text-sm text-slate-500">
+                No active alerts.
+              </li>
+            )}
+          </ul>
+        </SectionCard>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <button
+          onClick={() => toast.success("Calling patient…")}
+          className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-glow"
+        >
+          <Phone className="h-4 w-4" /> Call Patient
+        </button>
+        <button
+          onClick={() => toast.success("Reminder sent")}
+          className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          <BellRing className="h-4 w-4" /> Send Reminder
+        </button>
+        <button
+          onClick={() => toast.success("Doctor notified")}
+          className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          <Stethoscope className="h-4 w-4" /> Notify Doctor
+        </button>
+      </div>
+    </AppLayout>
   );
 }

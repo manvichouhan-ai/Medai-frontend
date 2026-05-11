@@ -1,5 +1,13 @@
-import { Bell, AlertTriangle, Pill, Sparkles, Package, TrendingDown, CheckCircle2 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import {
+  Bell,
+  AlertTriangle,
+  Pill,
+  Sparkles,
+  Package,
+  TrendingDown,
+  CheckCircle2,
+} from "lucide-react";
+import { safeDistanceToNow } from "@/lib/date";
 import type { Alert } from "@/types";
 
 const ICONS: Record<string, any> = {
@@ -10,7 +18,6 @@ const ICONS: Record<string, any> = {
   medication_refill: Package,
   low_adherence: TrendingDown,
 };
-
 const TYPE_LABELS: Record<string, string> = {
   missed_dose: "Missed Dose",
   high_risk: "High Risk",
@@ -20,43 +27,46 @@ const TYPE_LABELS: Record<string, string> = {
   low_adherence: "Low Adherence",
 };
 
-interface NotificationItemProps {
+export function NotificationItem({
+  notification,
+  onMarkAsRead,
+}: {
   notification: Alert;
   onMarkAsRead?: (id: string) => void;
-}
-
-export function NotificationItem({ notification, onMarkAsRead }: NotificationItemProps) {
+}) {
   const Icon = ICONS[notification.type] || Bell;
   const isUnread = !notification.isRead;
   const id = notification.id || notification._id;
-
   const handleMarkAsRead = () => {
-    if (isUnread && id && onMarkAsRead) {
-      onMarkAsRead(id);
-    }
+    if (isUnread && id && onMarkAsRead) onMarkAsRead(id);
   };
 
   return (
     <div
-      className={`flex gap-3 px-4 py-3 border-b border-slate-50 last:border-b-0 cursor-pointer hover:bg-slate-50 transition-colors ${
-        isUnread ? "bg-accent/40" : ""
-      }`}
+      className={`flex gap-3 px-4 py-3 border-b border-slate-50 last:border-b-0 cursor-pointer hover:bg-slate-50 transition-colors ${isUnread ? "bg-accent/40" : ""}`}
       onClick={handleMarkAsRead}
     >
-      <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-        isUnread ? "bg-primary/10 text-primary" : "bg-slate-100 text-slate-600"
-      }`}>
+      <div
+        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${isUnread ? "bg-primary/10 text-primary" : "bg-slate-100 text-slate-600"}`}
+      >
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className={`text-sm font-medium truncate ${isUnread ? "text-slate-900" : "text-slate-700"}`}>
-              {notification.title || TYPE_LABELS[notification.type] || notification.type?.replace(/_/g, " ") || "Alert"}
+            <p
+              className={`text-sm font-medium truncate ${isUnread ? "text-slate-900" : "text-slate-700"}`}
+            >
+              {notification.title ||
+                TYPE_LABELS[notification.type] ||
+                notification.type?.replace(/_/g, " ") ||
+                "Alert"}
             </p>
-            <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">{notification.message}</p>
+            <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">
+              {notification.message}
+            </p>
             <p className="mt-1 text-[11px] text-slate-400">
-              {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+              {safeDistanceToNow(notification.createdAt, { addSuffix: true })}
             </p>
           </div>
           {isUnread && (
@@ -73,7 +83,9 @@ export function NotificationItem({ notification, onMarkAsRead }: NotificationIte
           )}
         </div>
       </div>
-      {isUnread && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />}
+      {isUnread && (
+        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />
+      )}
     </div>
   );
 }
