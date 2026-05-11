@@ -122,6 +122,9 @@ export default function PatientDashboard() {
           <div className="card-base p-6">
             <h3 className="text-lg font-bold text-slate-900">Today's Timeline</h3>
             <div className="mt-5 space-y-5">
+              {todayLoading ? (
+                [0,1,2].map(i => <SkeletonRow key={i} />)
+              ) : (<>
               {todayFlat.slice(0, 4).map((d: any, i: number) => {
                 const isTaken = d.status === "taken" || d.status === "delayed";
                 const medName = (d.medicationId as any)?.name ?? "Medication";
@@ -145,6 +148,7 @@ export default function PatientDashboard() {
                 );
               })}
               {todayFlat.length === 0 && <p className="text-sm text-slate-500">No doses today.</p>}
+              </>)}
             </div>
           </div>
 
