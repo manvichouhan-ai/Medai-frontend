@@ -2,6 +2,7 @@ import { Users, BarChart3, Bell, AlertTriangle } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { useAdminMetrics } from "@/hooks/queries";
+import { SkeletonStatCard, SkeletonChart, SkeletonRow } from "@/components/common/Skeletons";
 
 export default function AdminMetrics() {
   const { data: metrics, isLoading, isError, error } = useAdminMetrics();
@@ -13,9 +14,22 @@ export default function AdminMetrics() {
 
   return (
     <AppLayout title="Platform Metrics">
-      {isLoading && <p className="text-sm text-slate-500">Loading metrics…</p>}
       {isError && <p className="text-sm text-destructive">{(error as Error)?.message}</p>}
 
+      {isLoading ? (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[0,1,2,3].map(i => <SkeletonStatCard key={i} />)}
+          </div>
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <SkeletonChart className="lg:col-span-2" />
+            <div className="card-base p-6 space-y-3">
+              {[0,1,2,3].map(i => <SkeletonRow key={i} />)}
+            </div>
+          </div>
+        </>
+      ) : (
+      <>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { l: "Active Users", v: metrics?.users.active?.toLocaleString() ?? "—", i: Users, t: "info" },
@@ -69,6 +83,8 @@ export default function AdminMetrics() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </AppLayout>
   );
 }
