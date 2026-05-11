@@ -11,6 +11,7 @@ import { useDoctorPatients } from "@/hooks/queries";
 import { Users } from "lucide-react";
 import { toast } from "sonner";
 import type { MockPatient } from "@/features/shared/mock/patients";
+import { SkeletonGrid } from "@/components/common/Skeletons";
 
 type RiskFilter = "all" | "high" | "medium" | "low";
 
@@ -82,11 +83,7 @@ export default function DoctorPatients() {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="card-base h-56 animate-pulse bg-slate-100" />
-          ))}
-        </div>
+        <SkeletonGrid count={6} className="md:grid-cols-2 xl:grid-cols-3" />
       ) : list.length === 0 ? (
         <EmptyState icon={Users} title="No patients match your filters" description="Try clearing search or filter chips." />
       ) : (
