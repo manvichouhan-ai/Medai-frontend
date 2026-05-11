@@ -7,6 +7,7 @@ import { Modal } from "@/components/common/Modal";
 import { toast } from "sonner";
 import { safeFormat } from "@/lib/date";
 import type { Alert } from "@/types";
+import { SkeletonCard, SkeletonStatCard, SkeletonHeader, SkeletonChart } from "@/components/common/Skeletons";
 
 export default function PatientDetail() {
   const { id } = useParams();
@@ -22,11 +23,12 @@ export default function PatientDetail() {
   if (isLoading) {
     return (
       <AppLayout title="Patient Detail">
-        <div className="flex items-center justify-center py-12">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-sm text-slate-500">Loading patient details...</p>
-          </div>
+        <SkeletonHeader className="mb-6" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[0,1,2].map(i => <SkeletonStatCard key={i} />)}
+        </div>
+        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <SkeletonCard /><SkeletonChart />
         </div>
       </AppLayout>
     );
