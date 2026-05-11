@@ -111,7 +111,7 @@ export function AssignMedicationModal({
 
     const finalData: AssignMedicationFormData = {
       ...data,
-      medicationCatalogId: selectedMedication.id || selectedMedication._id || "",
+      medicationId: selectedMedication.id || selectedMedication._id || "",
       times,
       daysOfWeek: scheduleType === "weekly" ? selectedDays.map((d) => DAY_NAMES[d]) : undefined,
     };
