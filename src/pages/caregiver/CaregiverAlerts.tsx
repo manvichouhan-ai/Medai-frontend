@@ -6,6 +6,7 @@ import { useAlerts } from "@/hooks/queries";
 import { BellOff } from "lucide-react";
 import { toast } from "sonner";
 import type { Alert, AlertStatus } from "@/types";
+import { SkeletonCard } from "@/components/common/Skeletons";
 
 type Tab = "all" | "active" | "resolved" | "acknowledged";
 
@@ -23,12 +24,9 @@ export default function CaregiverAlerts() {
   if (isLoading) {
     return (
       <AppLayout title="Alerts">
-        <PageHeader title="Care Alerts" subtitle="Loading alerts..." />
-        <div className="flex items-center justify-center py-12">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-sm text-slate-500">Loading alerts...</p>
-          </div>
+        <PageHeader title="Care Alerts" subtitle="Loading…" />
+        <div className="space-y-3">
+          {[0,1,2,3].map(i => <SkeletonCard key={i} />)}
         </div>
       </AppLayout>
     );
