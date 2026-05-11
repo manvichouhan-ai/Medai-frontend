@@ -8,6 +8,7 @@ import { RiskPredictionCard } from "@/features/ai/components/RiskPredictionCard"
 import { useDoctorPatients, useDoctorAlerts, useRisk, useInsights, useAdherenceHistory } from "@/hooks/queries";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
+import { SkeletonStatCard, SkeletonChart, SkeletonCard } from "@/components/common/Skeletons";
 
 export default function DoctorDashboard() {
   const [q, setQ] = useState("");
@@ -44,6 +45,20 @@ export default function DoctorDashboard() {
     <AppLayout title="Doctor Dashboard">
       <PageHeader title="Adherence Monitoring" subtitle="AI-powered overview of your patient panel" />
 
+      {patientsLoading ? (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[0,1,2,3].map(i => <SkeletonStatCard key={i} />)}
+          </div>
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <SkeletonChart className="lg:col-span-2" />
+            <div className="space-y-4">
+              <SkeletonCard /><SkeletonCard />
+            </div>
+          </div>
+        </>
+      ) : (
+      <>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard label="Monitored Patients" value={total} sub="Active panel" icon={Users} tone="info" />
         <KpiCard label="High-Risk" value={highRisk} sub="Need intervention" icon={AlertTriangle} tone="destructive" />
