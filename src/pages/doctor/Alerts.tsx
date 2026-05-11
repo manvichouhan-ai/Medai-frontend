@@ -6,6 +6,7 @@ import { useDoctorAlerts, useResolveAlert, useEscalateAlert } from "@/hooks/quer
 import { BellOff } from "lucide-react";
 import { toast } from "sonner";
 import type { Alert } from "@/types";
+import { SkeletonCard } from "@/components/common/Skeletons";
 
 type Tab = "all" | "active" | "resolved";
 type Sev = "all" | "critical" | "high" | "medium" | "low";
@@ -21,7 +22,7 @@ function adaptAlertForCard(a: Alert): Alert {
 export default function DoctorAlerts() {
   const [tab, setTab] = useState<Tab>("active");
   const [sev, setSev] = useState<Sev>("all");
-  const { data: alerts = [], refetch } = useDoctorAlerts();
+  const { data: alerts = [], refetch, isLoading } = useDoctorAlerts();
   const resolveAlert = useResolveAlert();
   const escalateAlert = useEscalateAlert();
 
@@ -69,7 +70,9 @@ export default function DoctorAlerts() {
         </div>
       </div>
 
-      {list.length === 0 ? (
+      {isLoading ? (
+        <div className="space-y-3">{[0,1,2,3].map(i => <SkeletonCard key={i} />)}</div>
+      ) : list.length === 0 ? (
         <EmptyState icon={BellOff} title="No alerts" description="You're all caught up." />
       ) : (
         <div className="space-y-4">

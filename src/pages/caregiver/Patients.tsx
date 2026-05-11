@@ -10,6 +10,7 @@ import { PatientCard } from "@/features/patients/components/PatientCard";
 import { usePatients } from "@/hooks/queries";
 import { Users } from "lucide-react";
 import { toast } from "sonner";
+import { SkeletonGrid } from "@/components/common/Skeletons";
 
 export default function CaregiverPatients() {
   const [q, setQ] = useState("");
@@ -58,10 +59,8 @@ export default function CaregiverPatients() {
   if (isLoading) {
     return (
       <AppLayout title="My Patients">
-        <PageHeader title="Assigned Patients" subtitle="Loading patients..." />
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
-        </div>
+        <PageHeader title="Assigned Patients" subtitle="Loading…" />
+        <SkeletonGrid count={6} />
       </AppLayout>
     );
   }

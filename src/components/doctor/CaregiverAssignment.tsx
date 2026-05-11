@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Search, UserCheck, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useCaregivers, useAssignCaregiver } from "@/hooks/queries";
+import { SkeletonRow } from "@/components/common/Skeletons";
 
 const MAX = 3;
 
@@ -48,7 +49,9 @@ export function CaregiverAssignment({ patientId }: { patientId: string }) {
         />
       </div>
       {isLoading ? (
-        <p className="text-sm text-slate-500">Loading caregivers…</p>
+        <div className="space-y-2">
+          {[0,1,2].map(i => <SkeletonRow key={i} />)}
+        </div>
       ) : filtered.length === 0 ? (
         <p className="text-sm text-slate-500">No caregivers found.</p>
       ) : (

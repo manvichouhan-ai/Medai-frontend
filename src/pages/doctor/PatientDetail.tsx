@@ -11,6 +11,7 @@ import { RiskPredictionCard } from "@/features/ai/components/RiskPredictionCard"
 import { MedicationTimelineRow } from "@/features/medications/components/MedicationTimelineRow";
 import { CaregiverAssignment } from "@/components/doctor/CaregiverAssignment";
 import { AssignMedicationModal, type AssignMedicationFormData } from "@/components/doctor/AssignMedicationModal";
+import { SkeletonCard, SkeletonStatCard, SkeletonHeader, SkeletonRow } from "@/components/common/Skeletons";
 import {
   useDoctorPatient, useDoctorPatientMedications, useDoctorPatientDoseLogs,
   useDoctorAlerts, useRisk, useInsights, useDoctorPatientAdherence,
@@ -97,7 +98,13 @@ export default function DoctorPatientDetail() {
   if (isLoading || !patient) {
     return (
       <AppLayout title="Patient">
-        <p className="text-sm text-slate-500">Loading…</p>
+        <SkeletonHeader className="mb-6" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[0,1,2].map(i => <SkeletonStatCard key={i} />)}
+        </div>
+        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <SkeletonCard /><SkeletonCard />
+        </div>
       </AppLayout>
     );
   }
@@ -287,7 +294,9 @@ export default function DoctorPatientDetail() {
 
           <SectionCard title="Intervention History">
             {isLoadingInterventions ? (
-              <p className="text-sm text-slate-500">Loading interventions…</p>
+              <div className="space-y-2">
+                {[0,1,2].map(i => <SkeletonRow key={i} />)}
+              </div>
             ) : interventions.length === 0 ? (
               <EmptyState icon={NotebookPen} title="No interventions recorded" />
             ) : (

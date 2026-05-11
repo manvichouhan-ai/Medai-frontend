@@ -12,6 +12,7 @@ import { safeFormat } from "@/lib/date";
 import { BarChart, Bar, ResponsiveContainer, XAxis, Cell } from "recharts";
 import { calcAdherence } from "@/utils/adherence";
 import { useAuth } from "@/context/AuthContext";
+import { SkeletonCard, SkeletonHeader, SkeletonChart } from "@/components/common/Skeletons";
 
 export default function MedicationDetail() {
   const { id } = useParams();
@@ -28,7 +29,10 @@ export default function MedicationDetail() {
   if (isLoading)
     return (
       <AppLayout title="Loading">
-        <p>Loading…</p>
+        <SkeletonHeader className="mb-6" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <SkeletonCard /><SkeletonChart />
+        </div>
       </AppLayout>
     );
   if (!med)

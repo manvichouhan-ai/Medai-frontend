@@ -5,6 +5,7 @@ import { AlertTriangle, Pill, HeadphonesIcon, TrendingUp } from "lucide-react";
 import { safeDistanceToNow } from "@/lib/date";
 import { toast } from "sonner";
 import type { AlertType } from "@/types";
+import { SkeletonCard } from "@/components/common/Skeletons";
 
 const ICONS: Partial<Record<AlertType, any>> = {
   missed_dose: AlertTriangle,
@@ -79,7 +80,9 @@ export default function Alerts() {
         </div>
       </div>
       {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+        <div className="space-y-3">
+          {[0,1,2,3].map(i => <SkeletonCard key={i} />)}
+        </div>
       ) : (
         <div className="space-y-4">
           {filtered.map((a) => {

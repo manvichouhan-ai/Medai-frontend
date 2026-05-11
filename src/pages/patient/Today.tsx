@@ -20,6 +20,7 @@ import {
 import { Modal } from "@/components/common/Modal";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { SkeletonRow } from "@/components/common/Skeletons";
 
 const REASONS = ["Side Effects", "Forgot", "Illness", "Other"];
 
@@ -44,7 +45,7 @@ const STATUS_BADGE: Record<string, string> = {
 export default function Today() {
   const { user } = useAuth();
   const userId = (user as any)?._id ?? user?.id;
-  const { data: doses = [], refetch } = useTodayDoses(userId);
+  const { data: doses = [], refetch, isLoading } = useTodayDoses(userId);
   const { data: summary } = useAdherenceSummary("week");
   const take = useTakeDose();
   const skip = useSkipDose();
@@ -107,7 +108,11 @@ export default function Today() {
       </div>
 
       <div className="relative space-y-4">
-        {todayLogs.map((dose, i) => {
+        {isLoading && todayLogs.length === 0
+          ? Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="card-base p-4"><SkeletonRow /></div>
+            ))
+          : todayLogs.map((dose, i) => {
           const id = (dose as any).id ?? dose._id;
           const medName = dose.medicationId?.name ?? "Medication";
           const dosage = dose.medicationId?.dosage ?? "";

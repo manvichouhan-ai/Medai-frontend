@@ -15,12 +15,14 @@ import {
 } from "recharts";
 import { Flame, Trophy } from "lucide-react";
 import { calcStreak } from "@/utils/adherence";
+import { SkeletonStatCard, SkeletonChart, SkeletonBox, SkeletonTableRows } from "@/components/common/Skeletons";
 
 export default function Analytics() {
-  const { data: month } = useAdherenceSummary("month");
-  const { data: week } = useAdherenceSummary("week");
-  const { data: history } = useAdherenceHistory({ groupBy: "day" });
+  const { data: month, isLoading: mLoad } = useAdherenceSummary("month");
+  const { data: week, isLoading: wLoad } = useAdherenceSummary("week");
+  const { data: history, isLoading: hLoad } = useAdherenceHistory({ groupBy: "day" });
   const { data: logs = [] } = useDoseLogs();
+  const loading = mLoad || wLoad || hLoad;
 
   const streak = calcStreak(Array.isArray(logs) ? logs : []);
 
@@ -56,6 +58,19 @@ export default function Analytics() {
 
   return (
     <AppLayout title="Analytics">
+      {loading ? (
+        <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {[0,1,2].map(i => <SkeletonStatCard key={i} />)}
+          </div>
+          <div className="mt-6"><SkeletonBox className="h-48 w-full" /></div>
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <SkeletonChart />
+            <div className="card-base p-6"><table className="w-full"><tbody><SkeletonTableRows rows={5} cols={4} /></tbody></table></div>
+          </div>
+        </>
+      ) : (
+      <>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="card-base p-6 flex items-center gap-5">
           <div className="grid h-14 w-14 place-items-center rounded-2xl bg-warning/10 text-warning">
@@ -190,6 +205,8 @@ export default function Analytics() {
           </table>
         </div>
       </div>
+      </>
+      )}
     </AppLayout>
   );
 }
