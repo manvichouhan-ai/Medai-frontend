@@ -153,7 +153,17 @@ export function AssignMedicationModal({
         {/* Medication List */}
         <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200">
           {isLoadingMedications ? (
-            <div className="p-4 text-center text-sm text-slate-500">Loading medications...</div>
+            <div className="divide-y divide-slate-100">
+              {[0,1,2].map(i => (
+                <div key={i} className="flex items-center gap-3 p-3">
+                  <div className="h-9 w-9 animate-pulse rounded-lg bg-slate-100" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 w-1/3 animate-pulse rounded bg-slate-100" />
+                    <div className="h-3 w-1/2 animate-pulse rounded bg-slate-100" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : filteredMedications.length === 0 ? (
             <div className="p-4 text-center text-sm text-slate-500">No medications found</div>
           ) : (
