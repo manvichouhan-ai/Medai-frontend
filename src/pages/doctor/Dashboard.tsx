@@ -168,6 +168,8 @@ export default function DoctorDashboard() {
           <Activity className="h-4 w-4" /> Review All Alerts
         </Link>
       </div>
+      </>
+      )}
     </AppLayout>
   );
 }
