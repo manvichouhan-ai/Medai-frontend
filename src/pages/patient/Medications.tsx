@@ -4,6 +4,7 @@ import { useMedications } from "@/hooks/queries";
 import { MedicationCard } from "@/components/patient/MedicationCard";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useAuth } from "@/context/AuthContext";
+import { SkeletonGrid } from "@/components/common/Skeletons";
 
 export default function Medications() {
   const { user } = useAuth();
@@ -25,7 +26,7 @@ export default function Medications() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-slate-500">Loading medications…</p>
+        <SkeletonGrid count={6} />
       ) : isError ? (
         <p className="text-sm text-destructive">{(error as Error)?.message}</p>
       ) : meds.length === 0 ? (
